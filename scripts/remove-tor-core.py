@@ -290,7 +290,13 @@ s = replace_between(
 
 """,    "upstream-only proxy reporter",
 )
-# The old fallback-only thread-local state has now disappeared with its block.
+# Remove fallback-only per-thread status while retaining proxy error reporting.
+s = remove_between(
+    s,
+    "/* Set by proxy_open once the server greeted us",
+    "/* SOCKS5's greeting on s,",
+    "proxy fallback thread-local state",
+)
 s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
 s = replace_once(s, "    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }", "proxy site rejection Tor flag")
 s = replace_once(s, "    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (code != 200) { sock_close(s); return SOCK_INVALID; }", "HTTP proxy rejection Tor flag")
@@ -316,13 +322,40 @@ s = replace_between(
     "proxy timeout documentation",
 )
 s = replace_once(s, "  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());\n", "", "fallback proxy health")
-s = re.sub(r"(?m)^\s*if \(greeted && age_ms\(now_ms\(\), t0\) \+ 2000 < \(uint64_t\)wait_ms\) t_proxy_gone = 1;\n", "", s, count=1)
+s = replace_once(s, "  if (greeted && age_ms(now_ms(), t0) + 2000 < (uint64_t)wait_ms) t_proxy_gone = 1;", "", "proxy fallback disconnect status")
 s = replace_once(
     s,
     "  /* Broken off well before its time is up: the server went away (t_proxy_gone). */\n",
     "",
     "proxy Tor failure comment",
 ) if "  /* Broken off well before its time is up: the server went away (t_proxy_gone). */\n" in s else s
+
+# Replace fallback wording in generic upstream proxy and DPI ladder comments.
+s = replace_between(
+    s,
+    "/* A server to go through: the user's own (--upstream-file)",
+    "typedef struct {",
+    "/* The proxy configured by the user in --upstream-file. */\n",
+    "upstream proxy documentation",
+)
+s = replace_once(
+    s,
+    "  uint32_t tried = 0;   /* techniques this connection's ladder tried, for bg_search */",
+    "  uint32_t tried = 0;   /* techniques this connection's ladder tried */",
+    "DPI ladder tried comment",
+)
+s = remove_between(
+    s,
+    "      /* Another name of a site the last way out carries:",
+    "      uint64_t ladder_t0 = now_ms();",
+    "site-short fallback comment",
+)
+s = remove_between(
+    s,
+    "/* The same wait where the last way out (--fallback-file) is there and has",
+    "/* How many re-dialled connections all ladders together may hold open at once.",
+    "fallback race documentation",
+)
 
 # Remove per-app Tor UDP handling; keep ordinary UDP and own-upstream QUIC policy.
 s = remove_between(
