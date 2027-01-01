@@ -61,7 +61,7 @@ object ProtonVpnRuntime {
                 initDependencies = { vpn ->
                     ensureNotificationChannel(app)
                     Dependencies(
-                        notificationFactory = ProtonNotificationFactory(app),
+                        notificationFactory = ProtonNotificationFactory(),
                         systemEventHandler = object : SystemEventHandler {
                             override fun onProcessRestored() {
                                 reconnectSaved(app, vpn.connectionManager)
