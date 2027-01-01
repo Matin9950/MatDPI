@@ -1,0 +1,27 @@
+name: Stage pinned Android source import
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - scripts/import-upstream-staging.sh
+      - .github/workflows/import-upstream-staging.yml
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Validate importer shell syntax
+        run: bash -n scripts/import-upstream-staging.sh
+      - name: Import pinned Android and native source
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: bash scripts/import-upstream-staging.sh
