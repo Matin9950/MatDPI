@@ -35,8 +35,6 @@ int  appof_note(const uint8_t *b, app_flow *f);
  * there is nothing to say. */
 int  appof_note_put(uint8_t *b, const app_flow *f);
 
-/* The programs picked. add: 1 new, 0 there already, -1 not a key or no room;
- * del: 1 it was there. */
 
 /* Which of n connections (f) are the program key's: mine[i] 1 or 0. */
 void appof_whose(const app_flow *f, int n, const char *key, uint8_t *mine);
