@@ -71,13 +71,6 @@ object ApkUpdates {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_NOTIFIED, version).apply()
     }
 
-    /* The full APK (with Tor) of this same version in place of the lite one
-     * (LiteOffer): fetched and installed as an update is. */
-    fun startFull(activity: Activity) {
-        val v = BuildConfig.VERSION_NAME
-        start(activity, v, ApkUpdatePolicy.fullApkUrl(v), "")
-    }
-
     fun start(activity: Activity, version: String, url: String, variant: String = BuildConfig.APK_VARIANT) {
         if (!available(activity) || now?.stage == Stage.DOWNLOADING) return
         if (!activity.packageManager.canRequestPackageInstalls()) {
@@ -141,7 +134,7 @@ object ApkUpdates {
                 }
             }
             if (!fetched) { set(Now(version, Stage.FAILED, failed = R.string.updInstallFailed)); return }
-            if (!verified(ctx, file, sameVersion = variant != BuildConfig.APK_VARIANT)) {
+            if (!verified(ctx, file)) {
                 ShroudlyVpnService.log("Update $version: the file is not this app, not newer, or not signed with its certificate; not installed")
                 set(Now(version, Stage.FAILED, failed = R.string.androidUpdateNotSigned))
                 return
@@ -233,12 +226,12 @@ object ApkUpdates {
     private fun code(info: PackageInfo?): Long =
         if (info == null) -1 else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
 
-    private fun verified(ctx: Context, file: File, sameVersion: Boolean = false): Boolean {
+    private fun verified(ctx: Context, file: File): Boolean {
         val pm = ctx.packageManager
         val fileInfo = try { pm.getPackageArchiveInfo(file.path, flags()) } catch (_: Exception) { null }
         val own = try { pm.getPackageInfo(ctx.packageName, flags()) } catch (_: Exception) { null }
         return ApkUpdatePolicy.installable(fileInfo?.packageName, code(fileInfo), ctx.packageName, code(own),
-            ApkUpdatePolicy.sameSigner(signers(own), signers(fileInfo)), sameVersion)
+            ApkUpdatePolicy.sameSigner(signers(own), signers(fileInfo)))
     }
 
     /* To Android's installer, which asks the user (UpdateInstallReceiver). */

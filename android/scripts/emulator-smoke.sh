@@ -12,8 +12,6 @@
 #   - Private DNS set to a name (strict, dns.google; Android 9+): names
 #     resolve, and still do after the tunnel has been restarted;
 #   - the network changes (Wi-Fi off and on, airplane mode on and off);
-#   - (Android 10+) an app picked for "Apps always through Tor" goes to
-#     Tor's port, other apps do not;
 #   - Shroudly is updated while on (installed over itself, as Google Play
 #     and a new APK do): protection comes back by itself;
 #   - (with root, google_apis images) the app's own network is cut, as a

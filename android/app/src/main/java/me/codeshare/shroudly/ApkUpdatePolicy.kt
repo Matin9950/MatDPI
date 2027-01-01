@@ -71,15 +71,8 @@ object ApkUpdatePolicy {
     fun sameSigner(installed: Collection<String>, file: Collection<String>): Boolean =
         installed.isNotEmpty() && file.isNotEmpty() && installed.map { it.lowercase() }.toSet() == file.map { it.lowercase() }.toSet()
 
-    /* A file to hand to Android's installer: this app, a newer version of
-     * it, signed as it is. sameVersion: the full APK in place of the lite
-     * one (LiteOffer), where the same version is the point. */
-    fun installable(filePackage: String?, fileCode: Long, ownPackage: String, ownCode: Long, sameSigner: Boolean, sameVersion: Boolean = false): Boolean =
-        filePackage == ownPackage && (fileCode > ownCode || (sameVersion && fileCode == ownCode)) && sameSigner
-
-    /* The full APK of `version` on GitHub (LiteOffer): the release's file. */
-    fun fullApkUrl(version: String): String {
-        val v = Versions.display(version)
-        return "${Versions.DOWNLOADS}v$v/Shroudly-$v-Android.apk"
-    }
+    /* A file to hand to Android's installer: this app, a newer version,
+     * signed with exactly the same certificate set. */
+    fun installable(filePackage: String?, fileCode: Long, ownPackage: String, ownCode: Long, sameSigner: Boolean): Boolean =
+        filePackage == ownPackage && fileCode > ownCode && sameSigner
 }
