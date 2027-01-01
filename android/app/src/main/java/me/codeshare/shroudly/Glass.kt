@@ -49,12 +49,11 @@ object Glass {
      * had: hence a key of its own. Turned off after that, it stays off. */
     private const val KEY = "look"
 
-    fun on(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "glass") != "solid"
+    // MatVpn uses one consistent Liquid Glass surface system.
+    fun on(ctx: Context): Boolean = true
 
-    fun set(ctx: Context, on: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, if (on) "glass" else "solid").apply()
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun set(ctx: Context, on: Boolean) = Unit
 
     /* Before setContentView, with the accent (Accent.apply). */
     fun apply(activity: Activity) {
