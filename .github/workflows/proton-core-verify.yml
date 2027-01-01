@@ -1,0 +1,62 @@
+name: Proton core verification
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - 'third_party/proton-protun/**'
+      - '.gitmodules'
+      - '.github/workflows/proton-core-verify.yml'
+  pull_request:
+    paths:
+      - 'third_party/proton-protun/**'
+      - '.gitmodules'
+      - '.github/workflows/proton-core-verify.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-proton-sdk:
+    name: Build official ProTUN Android SDK (no MatDPI APK)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android NDK
+        run: sdkmanager "ndk;28.1.13356709"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Verify pinned upstream revision
+        working-directory: third_party/proton-protun
+        run: |
+          test "$(git rev-parse HEAD)" = "1829b00a27071ae3a3ad3f6c791add88c5c6eaec"
+
+      - name: Build official Proton Rust and Android libraries
+        working-directory: third_party/proton-protun/vpn-core-android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :vpn-core-rust:assembleRelease :vpn-core:assembleRelease
+
+      - name: Verify AAR outputs
+        run: |
+          test -s third_party/proton-protun/vpn-core-android/vpn-core-rust/build/outputs/aar/vpn-core-rust-release.aar
+          test -s third_party/proton-protun/vpn-core-android/vpn-core/build/outputs/aar/vpn-core-release.aar
