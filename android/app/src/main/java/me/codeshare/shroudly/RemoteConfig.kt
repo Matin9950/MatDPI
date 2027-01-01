@@ -136,34 +136,6 @@ object RemoteConfig {
         return out
     }
 
-    fun torBridges(eff: JSONObject): Map<String, List<String>> {
-        val o = eff.optJSONObject("torBridges") ?: return emptyMap()
-        val out = linkedMapOf<String, List<String>>()
-        for (k in o.keys()) {
-            if (!Regex("^[a-z0-9_]{1,20}$", RegexOption.IGNORE_CASE).matches(k)) continue
-            val a = o.optJSONArray(k) ?: continue
-            val lines = (0 until a.length()).mapNotNull { a.opt(it) as? String }
-                .filter { it.length < 2000 && !it.contains('\n') && !it.contains('\r') && it.substringBefore(' ') == k }.take(40)
-            if (lines.isNotEmpty()) out[k] = lines
-        }
-        return out
-    }
-
-    /* The collectors to ask in place of the built-in ones, or null; how the
-     * bridge scan runs by itself (0: as built in). As the desktop's. */
-    private val BRIDGE_SOURCE = Regex("^https://raw\\.githubusercontent\\.com/[A-Za-z0-9._/{}-]{1,200}$")
-    fun bridgeSources(eff: JSONObject): List<String>? {
-        val a = eff.optJSONArray("bridgeSources") ?: return null
-        return (0 until a.length()).mapNotNull { a.opt(it) as? String }
-            .filter { BRIDGE_SOURCE.matches(it) && (it.contains("{kind}") || it.contains("{KIND}")) && !it.contains("..") }.take(8).ifEmpty { null }
-    }
-    class Scan(val off: Boolean, val atOnce: Int, val tries: Int)
-    fun bridgeScan(eff: JSONObject): Scan {
-        val o = eff.optJSONObject("bridgeScan") ?: JSONObject()
-        fun num(k: String, r: IntRange) = (o.opt(k) as? Int)?.takeIf { it in r } ?: 0
-        return Scan(o.opt("off") == true, num("atOnce", 1..32), num("tries", 5..200))
-    }
-
     fun decoyNames(eff: JSONObject, cc: String?): List<String>? {
         val o = eff.optJSONObject("decoyNames") ?: return null
         val a = o.optJSONArray((cc ?: "").uppercase()) ?: return null
@@ -171,14 +143,12 @@ object RemoteConfig {
         return (0 until a.length()).mapNotNull { a.opt(it) as? String }.filter { shape.matches(it) }.take(8)
     }
 
-    /* What of the settings the engine and Tor start with: a new file
+    /* What of the settings the engine starts with: a new file
      * restarts them only when this changes (issue #90: a first, empty file
      * restarted the engine and cut every open connection). */
     fun engineKey(eff: JSONObject): String = listOf(
         engineArgs(eff.optJSONArray("engineArgs")).joinToString("\u0000"),
         eff.optJSONObject("decoyNames")?.toString() ?: "",
-        eff.optBoolean("torAllowed", true).toString(),
-        torBridges(eff).toString(),
         if (eff.has("quicOff")) eff.optBoolean("quicOff").toString() else "",
     ).joinToString("|")
 
