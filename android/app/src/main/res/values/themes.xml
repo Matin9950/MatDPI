@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Light or dark by its parent (themes_base.xml, values-night). -->
-    <style name="Theme.Shroudly" parent="@style/ShroudlyBase">
+    <style name="Theme.MatVpn" parent="@style/ShroudlyBase">
         <item name="android:colorPrimary">@color/bg</item>
         <item name="android:colorPrimaryDark">@color/bg</item>
         <item name="android:colorAccent">?attr/accentLight</item>
@@ -13,7 +13,7 @@
         <item name="android:textColorSecondary">@color/text_dim</item>
         <item name="android:textColorLink">?attr/accentLight</item>
         <item name="android:colorControlHighlight">?attr/accentSoft</item>
-        <item name="android:alertDialogTheme">@style/Theme.Shroudly.Dialog</item>
+        <item name="android:alertDialogTheme">@style/Theme.MatVpn.Dialog</item>
         <item name="accent">@color/accent</item>
         <item name="accentLight">@color/accent_light</item>
         <item name="accentSoft">@color/accent_soft</item>
@@ -31,7 +31,7 @@
         <item name="raisedFill">@color/glass_film</item>
     </style>
 
-    <style name="Theme.Shroudly.Dialog" parent="@style/ShroudlyDialogBase">
+    <style name="Theme.MatVpn.Dialog" parent="@style/ShroudlyDialogBase">
         <item name="android:colorAccent">?attr/accentLight</item>
         <item name="android:colorBackground">@color/surface_pop</item>
         <item name="android:textColorPrimary">@color/text</item>
@@ -39,7 +39,7 @@
     </style>
 
     <!-- The box in the middle of the screen (Popup.kt), which draws itself. -->
-    <style name="Theme.Shroudly.Popup" parent="Theme.Shroudly.Dialog">
+    <style name="Theme.MatVpn.Popup" parent="Theme.MatVpn.Dialog">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowMinWidthMajor">0dp</item>
