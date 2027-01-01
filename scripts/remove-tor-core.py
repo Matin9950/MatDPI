@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""Fail-closed Tor removal for the pinned Shroudly C engine.
+
+This script edits source only. It never invokes Gradle, NDK, CMake, Make,
+or an APK task. Every transformation is bounded by upstream markers; an
+unexpected upstream drift aborts before any files are written.
+"""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+FILES = {
+    "appof_h": ROOT / "core/src/appof.h",
+    "appof_c": ROOT / "core/src/appof.c",
+    "conns_h": ROOT / "core/src/conns.h",
+    "conns_c": ROOT / "core/src/conns.c",
+    "engine_h": ROOT / "core/src/engine.h",
+    "engine_c": ROOT / "core/src/engine.c",
+    "main_c": ROOT / "core/src/main.c",
+    "embedded_test": ROOT / "core/test/test_embedded.c",
+}
+original = {k: p.read_text(encoding="utf-8") for k, p in FILES.items()}
+updated = dict(original)
+
+
+def replace_once(text: str, old: str, new: str, label: str) -> str:
+    n = text.count(old)
+    if n != 1:
+        raise RuntimeError(f"{label}: expected one exact match, found {n}")
+    return text.replace(old, new, 1)
+
+
+def remove_between(text: str, start: str, end: str, label: str) -> str:
+    a = text.find(start)
+    if a < 0:
+        raise RuntimeError(f"{label}: start marker missing")
+    if text.find(start, a + len(start)) >= 0:
+        raise RuntimeError(f"{label}: start marker is not unique")
+    b = text.find(end, a + len(start))
+    if b < 0:
+        raise RuntimeError(f"{label}: end marker missing")
+    return text[:a] + text[b:]
+
+
+def remove_line(text: str, line: str, label: str) -> str:
+    return replace_once(text, line + "\n", "", label)
+
+
+# appof: retain process/UID attribution and APPS reporting, remove only the
+# per-app Tor allowlist and its generation counter.
+s = updated["appof_c"]
+for declaration in (
+    "static atomic_int g_npick;\n",
+    "static atomic_uint g_gen;\n",
+    "static char g_pick[APPOF_MAX][APPOF_KEY];\n",
+):
+    s = remove_line(s, declaration.rstrip("\n"), "appof global " + declaration.strip())
+s = remove_between(s, "static int picked(const char *key)", "void appof_set_lookup", "appof Tor selection API")
+s = remove_between(s, "int appof_tor(const app_flow *f)", "void appof_whose", "appof Tor flow test")
+s = s.replace("  atomic_store(&g_npick, 0);\n  atomic_fetch_add(&g_gen, 1);\n", "", 1)
+s = replace_once(
+    s,
+    'engine_printf("{\\"type\\":\\"app\\",\\"key\\":\\"%s\\",\\"name\\":\\"%s\\",\\"open\\":%d,\\"tor\\":%d}\\n", k, nm, g_seen[i].open, picked(g_seen[i].key) >= 0);',
+    'engine_printf("{\\"type\\":\\"app\\",\\"key\\":\\"%s\\",\\"name\\":\\"%s\\",\\"open\\":%d}\\n", k, nm, g_seen[i].open);',
+    "appof APPS JSON",
+)
+updated["appof_c"] = s
+
+s = updated["appof_h"]
+s = re.sub(r"(?m)^int\s+appof_tor_add\(.*?;\nint\s+appof_tor_del\(.*?;\nvoid appof_tor_clear\(.*?;\nint\s+appof_tor_any\(.*?;\n/\* Moves with every change: what was found before it is asked again\. \*/\nunsigned appof_gen\(.*?;\n/\* 1 if f is a connection of a program picked\. \*/\nint\s+appof_tor\(.*?;\n", "", s, count=1, flags=re.S)
+if "appof_tor" in s or "APP-TOR" in s:
+    raise RuntimeError("appof.h: Tor API/protocol text remains")
+updated["appof_h"] = s
+
+# conns: preserve BLOCK, ONLY, app attribution, connection accounting and
+# family handling; remove Tor host/IP lists and the Tor route field.
+s = updated["conns_c"]
+s = remove_between(
+    s,
+    "/* Names the user sends through Tor",
+    "static char g_only[CONNS_BLOCK][256];",
+    "conns Tor list globals",
+)
+s = remove_between(
+    s,
+    "/* An address, as bytes:",
+    "/* A service is listed whole:",
+    "conns Tor address/range functions",
+)
+s = replace_once(
+    s,
+    'return r == CONN_TECHNIQUE ? "technique" : r == CONN_SERVER ? "server" : r == CONN_TOR ? "tor" : r == CONN_UDP ? "udp" : "direct";',
+    'return r == CONN_TECHNIQUE ? "technique" : r == CONN_SERVER ? "server" : r == CONN_UDP ? "udp" : "direct";',
+    "connection route names",
+)
+s = remove_line(s, '    int tor = list_has(g_tor, g_ntor, r->host) || ranges_have(r->host);', "conns Tor JSON field")
+s = replace_once(
+    s,
+    '                  "\\"route\\":\\"%s\\",\\"blocked\\":%d,\\"refused\\":%llu,\\"ago\\":%llu,\\"tor\\":%d}\\n",',
+    '                  "\\"route\\":\\"%s\\",\\"blocked\\":%d,\\"refused\\":%llu,\\"ago\\":%llu}\\n",',
+    "conns JSON format",
+)
+s = replace_once(
+    s,
+    '                  (unsigned long long)r->blocked, (unsigned long long)(now > idx[k].last ? now - idx[k].last : 0), tor);',
+    '                  (unsigned long long)r->blocked, (unsigned long long)(now > idx[k].last ? now - idx[k].last : 0));',
+    "conns JSON arguments",
+)
+updated["conns_c"] = s
+
+s = updated["conns_h"]
+s = replace_once(
+    s,
+    "enum { CONN_DIRECT = 0, CONN_TECHNIQUE = 1, CONN_SERVER = 2, CONN_TOR = 3, CONN_UDP = 4 };",
+    "enum { CONN_DIRECT = 0, CONN_TECHNIQUE = 1, CONN_SERVER = 2, CONN_UDP = 3 };",
+    "conns route enum",
+)
+s = remove_between(
+    s,
+    "/* 1 if the user sends this name (or one above it) through Tor. */",
+    "/* Only listed names worked on: 1 if this one is left as it is. */",
+    "conns Tor public API",
+)
+s = re.sub(r"(?s)/\*.*?through Tor.*?\*/\s*", "", s, count=1)
+updated["conns_h"] = s
+
+# engine public configuration: keep the user's own upstream proxy intact.
+s = updated["engine_h"]
+s = remove_between(
+    s,
+    "  /* --fallback-file:",
+    "  /* --fake-net:",
+    "engine fallback config fields",
+)
+s = remove_line(s, "  _Atomic uint64_t fallback;      /* connections the last way out carried */", "engine fallback stats")
+s = remove_line(s, "int  engine_load_fallback(engine_config *cfg, const char *path);", "engine fallback loader declaration")
+s = remove_between(
+    s,
+    "/* The names the last way out carried, forgotten",
+    "void engine_stop(void);",
+    "engine fallback lifecycle declarations",
+)
+updated["engine_h"] = s
+
+# main: remove fallback option/config and Tor-only control commands. Keep
+# DNS/system fallback, user upstream, BLOCK/ONLY, APPS and APP-SELF.
+s = updated["main_c"]
+s = remove_line(s, 'static char g_fallback_file[1024] = "";', "main fallback path")
+s = replace_once(
+    s,
+    '    "  --fallback-file <path> the last way out (Tor on this device, say), the same line:\\n"\n    "                        only for a connection nothing else got through\\n"\n',
+    "",
+    "main fallback help",
+)
+s = remove_line(s, '    else if (!strcmp(argv[i], "--fallback-file") && i+1<argc) strncpy(g_fallback_file, argv[++i], sizeof(g_fallback_file)-1);', "main fallback argument")
+s = remove_between(
+    s,
+    "  /* The last way out: unusable, it is only left out",
+    "\n#if defined(SHROUDLY_RAW)",
+    "main fallback config loading",
+)
+s = remove_between(
+    s,
+    "    /* Something better than the last way out is there now",
+    '    else if (!strcmp(line, "BLOCK-CLEAR"))',
+    "main fallback forget command",
+)
+for line in (
+    '    else if (!strcmp(line, "TOR-CLEAR")) conns_tor_clear(engine_fallback_drop);',
+    '    else if (!strncmp(line, "TOR ", 4)) {',
+    '      int ended = conns_tor_add(line + 4);',
+    '      if (ended >= 0) engine_printf("{\\"type\\":\\"tor_site\\",\\"ok\\":1,\\"ended\\":%d}\\n", ended);',
+    "    }",
+    '    else if (!strncmp(line, "UNTOR ", 6)) { conns_tor_del(line + 6); engine_fallback_drop(line + 6); }',
+    '    else if (!strcmp(line, "APP-TOR-CLEAR")) appof_tor_clear();',
+    '    else if (!strncmp(line, "APP-TOR ", 8)) {',
+    '      if (appof_tor_add(line + 8) >= 0) engine_printf("{\\"type\\":\\"app_tor\\",\\"ok\\":1,\\"ended\\":%d}\\n", conns_app_end(line + 8));',
+    "    }",
+    '    else if (!strncmp(line, "APP-UNTOR ", 10)) { if (appof_tor_del(line + 10) == 1) conns_app_end(line + 10); }',
+):
+    # The standalone closing brace is shared with other branches; remove only
+    # the exact Tor branch block via its full surrounding source below.
+    if line == "    }":
+        continue
+    s = s.replace(line + "\n", "")
+s = remove_between(
+    s,
+    '    else if (!strncmp(line, "TOR ", 4)) {',
+    '    else if (!strcmp(line, "ONLY-CLEAR"))',
+    "main Tor control branches",
+) if '    else if (!strncmp(line, "TOR ", 4)) {' in s else s
+# Remove only now-orphaned explanatory comment if present.
+s = re.sub(r'(?m)^\s*/\* A program sent through Tor whole, or no longer \(appof\.h\)\. \*/\n', "", s)
+updated["main_c"] = s
+
+# Engine: remove Tor-only state machine/fallback paths, retaining the
+# regular DPI ladder, learned strategies, DNS alternative resolver fallback,
+# UDP relay and user-configured own-server path.
+s = updated["engine_c"]
+s = remove_line(s, "#define BURST_SITE         12   /* a name whose site the last way out carries: two batches */", "engine fallback batch size")
+s = remove_line(s, "#define RACE_FB_MS  3000", "engine fallback race constant")
+
+# The top fallback/cuts tables sit immediately before the independent cool
+# table cleanup helper; keep cool_drop() verbatim.
+s = remove_between(
+    s,
+    "/* ── names the last way out carries",
+    "/* Something answered for the host. */",
+    "engine fallback memory and cut counters",
+)
+
+# Remove generic fallback proxy configuration/reporting while preserving the
+# normal upstream proxy and its SOCKS/HTTP implementation.
+s = remove_between(
+    s,
+    "static proxy_ref fallback_ref(void)",
+    "static void proxy_report(",
+    "engine fallback proxy reference",
+)
+s = replace_once(
+    s,
+    "  int fallback;\n} proxy_ref;",
+    "} proxy_ref;",
+    "proxy_ref fallback flag",
+)
+s = replace_once(
+    s,
+    "proxy_ref r = { g_cfg.upstream_kind, g_cfg.upstream_host, g_cfg.upstream_port, g_cfg.upstream_user, g_cfg.upstream_pass, 0 };",
+    "proxy_ref r = { g_cfg.upstream_kind, g_cfg.upstream_host, g_cfg.upstream_port, g_cfg.upstream_user, g_cfg.upstream_pass };",
+    "upstream proxy initializer",
+)
+s = remove_between(
+    s,
+    "static void proxy_report(",
+    "/* Set by proxy_open once the server greeted us",
+    "engine fallback-aware proxy reporter",
+)
+s = remove_between(
+    s,
+    "/* Set by proxy_open once the server greeted us",
+    "/* SOCKS5's greeting on s,",
+    "engine Tor proxy thread-local flags",
+)
+s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
+s = replace_once(s, "    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }", "proxy site rejection Tor flag")
+s = replace_once(s, "    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (code != 200) { sock_close(s); return SOCK_INVALID; }", "HTTP proxy rejection Tor flag")
+s = replace_once(s, "  int wait_ms = x->fallback ? 45000 : 15000;", "  int wait_ms = 15000;", "upstream connect timeout")
+s = replace_once(s, "  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());\n", "", "fallback proxy health")
+s = re.sub(r"(?m)^\s*if \(greeted && age_ms\(now_ms\(\), t0\) \+ 2000 < \(uint64_t\)wait_ms\) t_proxy_gone = 1;\n", "", s, count=1)
+s = replace_once(
+    s,
+    "  /* Broken off well before its time is up: the server went away (t_proxy_gone). */\n",
+    "",
+    "proxy Tor failure comment",
+) if "  /* Broken off well before its time is up: the server went away (t_proxy_gone). */\n" in s else s
+
+# Remove per-app Tor UDP handling; keep ordinary UDP and own-upstream QUIC policy.
+s = remove_between(
+    s,
+    "/* 1 while the program behind it is one the user sends through Tor.",
+    "static void udp_from_client(",
+    "UDP app-to-Tor routing helper",
+)
+s = remove_between(
+    s,
+    "  /* A program the user sends through Tor (appof.h), which carries no",
+    "  /* Through the user's own server (udp_up_ready)",
+    "UDP app-to-Tor state",
+)
+s = replace_once(
+    s,
+    "if (d.port == 443 && (g_cfg.drop_quic || g_cfg.upstream_kind || udp_app_tor(u)))",
+    "if (d.port == 443 && (g_cfg.drop_quic || g_cfg.upstream_kind))",
+    "UDP QUIC Tor policy",
+)
+s = replace_once(
+    s,
+    "    } else if (d.port == 443 && plen >= 5 && (payload[0] & 0xc0) == 0xc0) u->quic_seen = 1;\n",
+    "    }\n",
+    "UDP QUIC Tor observation",
+)
+
+# Remove fallback-only C engine blocks and the fallback-only raw callback.
+s = remove_line(s, "static void raw_to_fallback(const char *k);", "raw fallback declaration")
+s = remove_line(s, "    raw_to_fallback(k);", "raw fallback call")
+s = remove_between(
+    s,
+    "#define BG_MAX      6",
+    "/* ── the last way out (--fallback-file)",
+    "engine background fallback search",
+)
+s = remove_between(
+    s,
+    "/* ── the last way out (--fallback-file)",
+    "/* ── plain http:// requests on one server connection",
+    "engine fallback routing and miss-state implementation",
+)
+
+# Remove Tor-specific hooks from the normal ladder; keep the DPI ladder itself.
+s = re.sub(r'(?m)^\s*if \(strcmp\(ev, "blocked"\) == 0 && g_cfg\.fallback_kind && !g_cfg\.upstream_kind && fb_site_is\(host\)\) cuts_note\(host, CUT_W_SURE\);\n', "", s)
+s = re.sub(r'(?m)^\s*if \(.*?cuts_note\(.*?\);\n', "", s)
+s = replace_once(s, "  int site_short = 0;   /* a name whose site the last way out carries: the list quickly (fb_site_is) */\n", "", "site-short ladder state")
+s = replace_once(s, "  int no_address = 0;   /* its addresses stopped taking connections in the middle of the ladder */\n", "", "fallback no-address state")
+s = replace_once(s, "  int hand_over = 0;    /* the ladder gave up in a way that makes the name the last way out's */\n", "", "fallback hand-over state")
+s = replace_once(s, "  site_short = watch_tls && fallback_ok(rq.host) && fb_site_is(key) && fallback_alive();\n", "", "site-short decision")
+s = replace_once(s, "        if (site_short && a == 0 && !head && c == ATT_PLAIN) wait_ms = race_head;\n", "", "site-short first wait")
+s = replace_once(s, "          mid = ++in_batch < (site_short ? BURST_SITE : BURST_BATCH) && a + 1 < ncand;",
+                 "          mid = ++in_batch < BURST_BATCH && a + 1 < ncand;", "site-short batch")
+s = replace_once(s, "              told = 1; gave_up = 1; no_address = 1;\n", "              told = 1; gave_up = 1;\n", "fallback no-address assignment")
+s = replace_once(s, "            if (site_short && a == 0) st.silent++;   /* its site is known to be dropped: one silence is enough */\n", "", "site-short silent count")
+s = replace_once(s, "          if (r == ATT_SILENT && head && site_short && st.silent < 2) st.silent = 2;\n", "", "site-short head silence")
+s = replace_once(s, "            int per = site_short ? BURST_SITE : BURST_BATCH;\n", "            int per = BURST_BATCH;\n", "site-short batch budget")
+s = replace_once(
+    s,
+    "st.L.max = (ex_recent(key) || (cool_is(key) && !fallback_ok(rq.host))) ? LEG_COOL_MAX : LEG_OPEN;",
+    "st.L.max = (ex_recent(key) || cool_is(key)) ? LEG_COOL_MAX : LEG_OPEN;",
+    "ladder cooldown rule",
+)
+s = remove_between(
+    s,
+    "      /* The last way out's only when the whole list was tried:",
+    "      /* Nothing answered: for a while, its next ladders keep fewer connections",
+    "fallback ladder hand-over decision",
+)
+s = replace_once(
+    s,
+    "        uint64_t race_ms = gave_up && hand_over && fallback_ok(rq.host) && fallback_ok(fbt) && fallback_alive() ? RACE_FB_MS : RACE_MAX_MS;",
+    "        uint64_t race_ms = RACE_MAX_MS;",
+    "fallback short race",
+)
+s = remove_between(
+    s,
+    "  /* Every technique tried and nothing answered (hand_over):",
+    "  /* The CDN's copy the network's DNS gave got nowhere:",
+    "final fallback proxy attempt",
+)
+s = s.replace(
+    '  /* How it went out, for the Connections list (Tor is said where it is used).\n',
+    '  /* How it went out, for the Connections list.\n',
+    1,
+)
+
+# Remove fallback state resets and locks in engine lifecycle.
+s = remove_line(s, "  mutex_init(&g_fb_mx);", "fallback mutex init")
+s = remove_line(s, "  mutex_init(&g_cuts_mx);", "cuts mutex init")
+s = remove_line(s, "  mutex_init(&g_fbmiss_mx);", "fallback miss mutex init")
+s = remove_line(s, "  mutex_init(&g_bg_mx);", "background fallback mutex init")
+s = remove_between(
+    s,
+    "/* The names the last way out carried, forgotten (FALLBACK-FORGET):",
+    "/* Everything an engine has learned about hosts and resolvers:",
+    "engine fallback forget/drop APIs",
+)
+s = remove_between(
+    s,
+    "  mutex_lock(&g_fb_mx);\n  memset(g_fb, 0, sizeof(g_fb));\n  mutex_unlock(&g_fb_mx);\n",
+    "  dns_way_forget();",
+    "engine fallback reset",
+)
+s = remove_line(s, "  atomic_store(&g_fb_ok_at, 0);", "engine fallback health reset")
+s = remove_line(s, "  atomic_store(&g_stats.fallback, 0);", "engine fallback stats reset")
+s = replace_once(
+    s,
+    '"\\"tls\\":%llu,\\"http\\":%llu,\\"probe_ok\\":%llu,\\"probe_fail\\":%llu,\\"blocked\\":%llu,\\"fallback\\":%llu,"\n',
+    '"\\"tls\\":%llu,\\"http\\":%llu,\\"probe_ok\\":%llu,\\"probe_fail\\":%llu,\\"blocked\\":%llu,"\n',
+    "engine stats JSON format",
+)
+s = replace_once(
+    s,
+    "         (unsigned long long)adblock_total(),\n         (unsigned long long)atomic_load(&g_stats.fallback),\n         (unsigned long long)atomic_load(&g_stats.udp_in));",
+    "         (unsigned long long)adblock_total(),\n         (unsigned long long)atomic_load(&g_stats.udp_in));",
+    "engine stats JSON arguments",
+)
+updated["engine_c"] = s
+
+# Embedded regression test: remove the test whose contract was Tor routing.
+s = updated["embedded_test"]
+s = remove_between(
+    s,
+    "/* 4. Apps sent through Tor on a phone:",
+    '  printf("  a phone\\'s app picked for Tor: known by the tunnel\\'s note: OK\\\\n");\n',
+    "embedded app Tor routing test",
+)
+updated["embedded_test"] = s
+
+# Final fail-closed checks for stale runtime API names in the edited C files.
+runtime_patterns = [
+    r"\bappof_tor(?:_add|_del|_clear|_any)?\b",
+    r"\bconns_tor(?:_add|_del|_clear)?\b",
+    r"\bconns_in_range\b",
+    r"\bCONN_TOR\b",
+    r"\bengine_(?:load_fallback|fallback_forget|fallback_drop)\b",
+    r"\b(?:fallback_kind|fallback_host|fallback_port|fallback_user|fallback_pass|fallback_ref|fallback_ok|fallback_alive|fallback_listening|via_fallback|app_via_tor|fb_put|fb_drop|fb_site_is|fb_is|cuts_note|cuts_many|cuts_freeze|bg_search|bg_start|udp_app_tor|t_proxy_greeted|t_proxy_gone|t_proxy_said)\b",
+    r"\b(?:g_fb|g_cuts|g_fbmiss|g_bg|g_npick|g_pick|g_gen|g_ntor|g_torr|g_tor)\b",
+    r"APP-TOR|APP-UNTOR|TOR-CLEAR|UNTOR |--fallback-file|libtor\.so|liblyrebird\.so",
+]
+scan_keys = ["appof_h", "appof_c", "conns_h", "conns_c", "engine_h", "engine_c", "main_c", "embedded_test"]
+leftovers = []
+for key in scan_keys:
+    for pat in runtime_patterns:
+        if re.search(pat, updated[key], flags=re.I):
+            leftovers.append(f"{key}: {pat}")
+if leftovers:
+    raise RuntimeError("Tor runtime references remain:\n" + "\n".join(leftovers))
+
+# Ensure independent features are still represented in their source modules.
+required = {
+    "conns_c": ["conns_blocked", "conns_only_skip", "conns_apps_emit", "conns_emit"],
+    "engine_h": ["upstream_kind", "engine_load_upstream", "ENGINE_FAKE_NET_MAX"],
+    "engine_c": ["upstream_ref", "engine_load_upstream", "cool_drop", "burst_take", "ladder_start"],
+    "main_c": ["--upstream-file", "BLOCK-CLEAR", "ONLY-CLEAR", "APP-SELF ", "APPS"],
+    "appof_c": ["appof_whose", "appof_emit", "appof_self"],
+}
+for key, needles in required.items():
+    for needle in needles:
+        if needle not in updated[key]:
+            raise RuntimeError(f"preservation check failed: {key} lost {needle!r}")
+
+# Write only after every transformation and check above has succeeded.
+for key, path in FILES.items():
+    if updated[key] != original[key]:
+        path.write_text(updated[key], encoding="utf-8", newline="\n")
+
+print("Tor-only native app-routing, command protocol and fallback paths removed.")
+print("Preserved: DPI strategy ladder, own-server upstream, DNS, UDP relay, BLOCK/ONLY and app attribution.")
+print("Source-only edit complete; no build or APK task was invoked.")
