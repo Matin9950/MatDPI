@@ -21,12 +21,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: work/source-import-tor-cleanup
-      - name: Audit staged Android and native source (expected to report pending removals)
+      - name: Validate audit script syntax
+        run: bash -n scripts/tor-remnants.sh
+      - name: Audit staged Android and native source (Tor cleanup pending)
         continue-on-error: true
-        run: |
-          set +e
-          bash scripts/tor-remnants.sh android core 2>&1 | tee /tmp/tor-audit.log
-          status=${PIPESTATUS[0]}
-          echo "Tor-remnant audit exit code: $status" >> "$GITHUB_STEP_SUMMARY"
-          echo "This is a work branch. A failing audit means Tor cleanup is incomplete."
-          exit 0
+        run: bash scripts/tor-remnants.sh android core
