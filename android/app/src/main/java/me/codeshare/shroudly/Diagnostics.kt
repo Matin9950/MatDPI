@@ -120,7 +120,7 @@ object Diagnostics {
     /* Which APK this is (build.gradle.kts, shroudly.variant). */
     fun apkKind(variant: String): String = when (variant) {
         "" -> "full"
-        "lite" -> "lite, without Tor"
+        "lite" -> "lite"
         else -> variant
     }
 

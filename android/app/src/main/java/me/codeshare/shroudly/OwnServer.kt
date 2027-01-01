@@ -321,7 +321,7 @@ object OwnServer {
     }
 
     /* The country Cloudflare places that address in ("loc=IT"), or null
-     * (issue #60). XX and T1 (Tor) are no country. */
+     * (issue #60). XX and T1 are not country codes. */
     fun traceLoc(body: String): String? {
         val cc = Regex("(?:^|\n)loc=([A-Z]{2})\r?(?:\n|$)").find(body)?.groupValues?.get(1) ?: return null
         return if (cc == "XX" || cc == "T1") null else cc

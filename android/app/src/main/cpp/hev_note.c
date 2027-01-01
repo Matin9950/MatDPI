@@ -5,8 +5,8 @@
  * cannot tell one app's from another's. Before each session's SOCKS greeting
  * the tunnel sends the connection as the app has it (its own address and
  * port, and where it connected to: a stand-in address when a name was looked
- * up), in the note core/src/appof.h describes; the engine asks this app whose
- * it is (AppOwners.kt), only while an app is picked for Tor.
+ * up), in the note core/src/appof.h describes; the engine asks this app which app owns
+ * the connection (AppOwners.kt), when per-app routing is enabled.
  *
  * hev-socks5-tunnel's sources stay as they were fetched and checked: this
  * file is its hev-socks5-session.c with the handshake sent through

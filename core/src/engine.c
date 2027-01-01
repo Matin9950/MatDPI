@@ -90,8 +90,8 @@
  * Turkcell Superonline): it is found on the first visit, not the third. And
  * the last way out is for a name every technique failed on, never for one a
  * ladder merely ran out of time on: from 2.6.54 to 2.6.74 a ladder's time
- * running out was enough, the name went to Tor and the search stopped there,
- * so on such networks sites lived on Tor, slowly, that a technique opens
+ * running out was enough, the name went to the former fallback and the search stopped there,
+ * so on such networks sites used that slow fallback even when a technique opened
  * ("it worked in the old version"). LEG_MAX holds the whole list beside the
  * untouched request, so no connection has to go while the ladder runs: a
  * technique whose answer comes seconds late (a slow path) is still the one
@@ -2278,8 +2278,8 @@ static sock_t dial(const char *host, uint16_t port, int prefer6, int use_doh,
   return won;
 }
 
-/* dial() to a proxy of ours (Tor, the user's own server): where it is was
- * said by the app, not by whoever asked for the connection (t_public). */
+/* dial() to a proxy of ours (for example, the user's own server): where it
+ * is was said by the app, not by whoever asked for the connection (t_public). */
 static sock_t dial_proxy(const char *host, uint16_t port, int prefer6, int use_doh,
                          uint32_t budget_ms, int *out_family, dial_info *di) {
   int was = t_public;

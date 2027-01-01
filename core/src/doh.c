@@ -271,7 +271,7 @@ static int g_block_n = 1;
  * 10:10:34:34 to :36 (10.10.34.34 to .36 written in the address) as well:
  * on a network with IPv6, where encrypted DNS is blocked and plain DNS is
  * the fallback, those were taken for the site's own address, and connections
- * went to the block page instead of the techniques or Tor (MCI's mobile data,
+ * went to the block page instead of the available connection techniques (MCI's mobile data,
  * "no app opens"). */
 #define MAX_BLOCK_IPS6 64
 static uint8_t g_block6[MAX_BLOCK_IPS6][16] = {
@@ -401,8 +401,8 @@ int doh_strict(void) { return atomic_load(&g_strict) && g_fwd_port; }
 
 /* Names encrypted DNS said do not exist (NXDOMAIN), for a while. Nobody on
  * the path can forge that answer, so the last way out has nothing to add for
- * such a name: Tor would only be started for it (a phone maker's telemetry
- * name, retired a while ago, started Tor at every Start on OPPO phones). The
+ * such a name: an obsolete fallback used to be started for it (a phone maker's telemetry
+ * name, retired a while ago, triggered that fallback at every Start on OPPO phones). The
  * plaintext resolvers' "no such name" is not kept: that is what an injector
  * forges to make a site vanish. */
 

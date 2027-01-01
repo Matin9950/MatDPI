@@ -712,8 +712,6 @@ open class MainActivity : Activity() {
                 .setMessage(R.string.helpOthersBody)
                 .setPositiveButton(R.string.helpOthersConduit) { _, _ -> open(HelpOthers.conduitUrl(resources.configuration.locales[0].language)) }
                 .setNegativeButton(android.R.string.cancel, null)
-            // Orbot is Tor's: not offered in the lite APK, which has nothing
-            // of Tor's (issue #75); Psiphon's Conduit stays.
                 b.show()
         } catch (_: Exception) {}
     }
