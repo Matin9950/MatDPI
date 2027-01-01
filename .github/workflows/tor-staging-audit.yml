@@ -1,0 +1,32 @@
+name: Staging Tor-remnant audit
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - android/**
+      - core/**
+      - scripts/tor-remnants.sh
+      - .github/workflows/tor-staging-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: work/source-import-tor-cleanup
+      - name: Audit staged Android and native source (expected to report pending removals)
+        continue-on-error: true
+        run: |
+          set +e
+          bash scripts/tor-remnants.sh android core 2>&1 | tee /tmp/tor-audit.log
+          status=${PIPESTATUS[0]}
+          echo "Tor-remnant audit exit code: $status" >> "$GITHUB_STEP_SUMMARY"
+          echo "This is a work branch. A failing audit means Tor cleanup is incomplete."
+          exit 0
