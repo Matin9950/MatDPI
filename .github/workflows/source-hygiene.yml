@@ -17,11 +17,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate audit script syntax
         run: bash -n scripts/tor-remnants.sh
-      - name: Audit Android source for Tor remnants
+      - name: Audit Android and shared native core
         shell: bash
         run: |
-          if [ -d android ]; then
-            bash scripts/tor-remnants.sh android
+          if [ -d android ] && [ -d core ]; then
+            bash scripts/tor-remnants.sh android core
           else
-            echo "Android source is not imported yet; runtime/source audit remains deferred."
+            echo "Android and shared core are not imported yet; runtime/source audit remains deferred."
           fi
