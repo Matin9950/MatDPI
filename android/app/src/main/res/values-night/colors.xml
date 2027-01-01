@@ -2,35 +2,35 @@
 <!-- The dark look (app/globals.css :root): the colours that change with it;
      the rest are in values/colors.xml. -->
 <resources>
-    <color name="bg">#FF0B101B</color>
-    <color name="surface">#FF111727</color>
-    <color name="surface_pop">#FF151C2D</color>
-    <color name="surface_2">#FF161E30</color>
-    <color name="line">#248CA0C8</color>
-    <color name="line_strong">#408CA0C8</color>
-    <color name="text">#FFE7EBF3</color>
-    <color name="text_dim">#FF9AA3B5</color>
-    <color name="text_faint">#FF8892A6</color>
-    <color name="ok">#FF3CCF91</color>
-    <color name="warn">#FFF2B44B</color>
-    <color name="danger">#FFF87171</color>
+    <color name="bg">#FF14131D</color>
+    <color name="surface">#FF1C1A27</color>
+    <color name="surface_pop">#FF211F2D</color>
+    <color name="surface_2">#FF252231</color>
+    <color name="line">#2AADA2C2</color>
+    <color name="line_strong">#48ADA2C2</color>
+    <color name="text">#FFEAE6F0</color>
+    <color name="text_dim">#FFB0A9BA</color>
+    <color name="text_faint">#FF928B9D</color>
+    <color name="ok">#FF8DB9AA</color>
+    <color name="warn">#FFD6B58B</color>
+    <color name="danger">#FFD18E9A</color>
     <!-- Liquid glass (Glass.kt), as the desktop's (app/globals.css). -->
-    <color name="glass_base">#75101728</color>
-    <color name="glass_fill_start">#21FFFFFF</color>
-    <color name="glass_fill_mid">#0EFFFFFF</color>
-    <color name="glass_fill_end">#13FFFFFF</color>
-    <color name="glass_dense">#E6101728</color>
+    <color name="glass_base">#B51C1A28</color>
+    <color name="glass_fill_start">#20FFFFFF</color>
+    <color name="glass_fill_mid">#10FFFFFF</color>
+    <color name="glass_fill_end">#18FFFFFF</color>
+    <color name="glass_dense">#E61C1A28</color>
     <color name="glass_film">#13FFFFFF</color>
-    <color name="glass_edge">#29FFFFFF</color>
-    <color name="glass_edge_top">#5CFFFFFF</color>
+    <color name="glass_edge">#35FFFFFF</color>
+    <color name="glass_edge_top">#70FFFFFF</color>
     <!-- The map (WorldMap.kt), as the desktop's map colours (app/globals.css). -->
     <color name="map_sea">#FF0B101B</color>
-    <color name="map_land">#FF1A2234</color>
-    <color name="map_lit">#FF35456A</color>
+    <color name="map_land">#FF292635</color>
+    <color name="map_lit">#FF4A435E</color>
     <color name="map_border">#FF0B101B</color>
-    <color name="map_home_on">#FF1B3A3C</color>
-    <color name="map_home_warn">#FF4A3D22</color>
-    <color name="map_home_off">#FF27324A</color>
+    <color name="map_home_on">#FF263D3A</color>
+    <color name="map_home_warn">#FF45372C</color>
+    <color name="map_home_off">#FF302D3C</color>
     <color name="ok_soft">#1F3CCF91</color>
     <color name="warn_soft">#1AF2B44B</color>
 </resources>
