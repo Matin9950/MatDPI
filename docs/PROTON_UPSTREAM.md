@@ -37,3 +37,12 @@ Before enabling a user-facing Proton mode, implementation must:
 6. Add tests for lifecycle/state transitions and verify the resulting source/dependency graph.
 
 No Proton connection is claimed to work until these requirements are implemented and tested. No APK or Android build is produced as part of this source documentation update.
+
+
+## Build-system compatibility audit (2027-01-01)
+
+The upstream Android SDK build scripts were inspected at the pinned commit. They are not yet included in MatDPI's Gradle project. The upstream standalone build declares AGP 8.13.2, Kotlin 2.0.21, NDK 28.1.13356709, compile SDK 36 and min SDK 25. MatDPI's Android app currently declares AGP 9.4.1, Kotlin 2.4.20 and NDK 28.2. This is a material toolchain mismatch; simply adding project(":vpn-core") or importing the upstream settings file is not a safe integration.
+
+The upstream SDK is a multi-project build (:vpn-core, :vpn-core-rust, and :sample-app) with its own coreLibs version catalog. Its Rust module builds the root ProTUN crate with Cargo and UniFFI and requires the Rust Android Gradle plugin plus Android NDK toolchains. The sample app is not required in the embedded product and should not be included in MatDPI's production project. Any future composite-build or embedded-module approach must preserve the upstream catalog isolation, resolve plugin versions without overriding MatDPI's root plugins, and build only the two required library modules.
+
+Current integration boundary: the submodule is pinned and documented, but no Gradle project dependency, SDK initialization, credential provisioning, VPN-service arbitration, or functional Proton UI has been added. This is intentional: until the toolchain and account/provisioning path are resolved, a visible connect control would falsely imply a working service. The next implementation gate is a reproducible build of the two upstream library modules in an isolated compatibility setup, followed by a lifecycle adapter; it is not an APK build.
