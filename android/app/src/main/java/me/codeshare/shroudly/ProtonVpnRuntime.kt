@@ -195,7 +195,7 @@ private object ProtonCacheCipher : me.proton.vpn.core.api.PersistentCacheCipher 
     }
 
     override fun decrypt(data: ByteArray): Result<ByteArray> = runCatching {
-        require(data.size > 28) { "Invalid encrypted Proton cache." }
+        require(data.size >= 28) { "Invalid encrypted Proton cache." }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data.copyOfRange(0, 12)))
         cipher.doFinal(data.copyOfRange(12, data.size))
