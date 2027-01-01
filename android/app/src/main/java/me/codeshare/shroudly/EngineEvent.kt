@@ -21,8 +21,6 @@ sealed class EngineEvent {
         val probeFail: Long,
         /* Connections and lookups ended by "Block ads and trackers". */
         val blocked: Long = 0,
-        /* Connections the last way out (Tor, TorRoute) carried. */
-        val fallback: Long = 0,
     ) : EngineEvent()
 
     /* bypass, blocked, cut, unreachable, send_failed: something about one site. */
@@ -85,15 +83,6 @@ sealed class EngineEvent {
     /* The user's own server would not carry a connection (--upstream-file;
      * said at most every half minute): why, as the engine words it. */
     data class Upstream(val ok: Boolean, val why: String) : EngineEvent()
-    /* The last way out (--fallback-file, TorRoute): a name it carried (ok,
-     * once while it keeps carrying it), or nothing listening there (not ok:
-     * Tor is started for the next connection). */
-    data class Fallback(val ok: Boolean, val host: String, val why: String) : EngineEvent()
-    /* The last way out did not reach a name twice (core/src/engine.c, fbmiss):
-     * it goes the usual way at once for `min` minutes instead of waiting on Tor. */
-    data class FallbackSkip(val host: String, val min: Int) : EngineEvent() {
-        val line get() = "$host: the last way out (Tor) did not reach it; it goes the usual way for ${if (min > 0) min else 10} minutes instead of waiting on Tor"
-    }
     /* The app turned down the handshake a technique produced (the server sent
      * another certificate, #68): the next connection uses `next`; `avoid`, the
      * kinds now left out for the name (Avoids). */
@@ -101,12 +90,6 @@ sealed class EngineEvent {
     /* Apps' lookups go around the tunnel (a Private DNS server, a DNS app):
      * their connections keep coming by address, none by name (dns_way in
      * core/src/engine.c). Once a run. */
-    /* A name the last way out carried is reached without it again (engine.c,
-     * bg_search): by `strategy`, or, empty, as it is. */
-    data class Direct(val host: String, val strategy: String) : EngineEvent() {
-        val line: String get() = if (strategy.isNotEmpty()) "$host: $strategy opens it after all; it no longer goes through the last way out (Tor)"
-            else "$host: reached without the last way out (Tor) again"
-    }
     data class DnsAround(val host: String) : EngineEvent()
     /* A technique kept for a site opened it again (core/src/engine.c,
      * hs_keep): its age starts over in Learned, so the next start does not
@@ -139,7 +122,7 @@ sealed class EngineEvent {
                 "stats" -> Stats(
                     num("conns_total"), num("conns_active"), num("bytes_up"), num("bytes_down"),
                     num("desync"), num("tls"), num("http"), num("probe_ok"), num("probe_fail"),
-                    num("blocked"), num("fallback"),
+                    num("blocked"),
                 )
                 "adblock" -> Adblock(bool("on"), num("entries"), str("error"))
                 "adblock_check" -> AdblockCheck(bool("ok"), num("entries"), str("error"))
@@ -164,8 +147,6 @@ sealed class EngineEvent {
                 "error" -> Error(str("msg") ?: "code ${num("code")}", (m["code"] as? Number)?.toInt())
                 "upstream" -> Upstream(num("ok") != 0L, str("why") ?: "")
                 "upstream_udp" -> UpstreamUdp(num("ok") != 0L, str("why") ?: "")
-                "fallback_skip" -> FallbackSkip(str("host") ?: "", num("min").toInt())
-                "fallback" -> Fallback(num("ok") != 0L, str("host") ?: "", str("why") ?: "")
                 "refused" -> Refused(str("host") ?: "", str("strategy") ?: "", str("next") ?: "", num("avoid").toInt())
                 "direct" -> Direct(str("host") ?: "", str("strategy") ?: "")
                 "dns_around" -> DnsAround(str("host") ?: "")
