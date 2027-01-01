@@ -1,0 +1,25 @@
+name: Source hygiene
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tor-remnant-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit Android source for Tor remnants
+        shell: bash
+        run: |
+          if [ -d android ]; then
+            bash scripts/tor-remnants.sh android
+          else
+            echo "Android source not imported yet; audit is intentionally deferred."
+          fi
