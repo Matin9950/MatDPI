@@ -115,7 +115,7 @@ object ProtonWireGuardProfile {
         }
         val mtu = a["mtu"]?.toIntOrNull()?.also { require(it in 576..9000) { "Invalid MTU." } }
         val listenPort = a["listenport"]?.toIntOrNull()
-        require(listenPort == null || listenPort in 1..65535) { "Invalid ListenPort." }
+        require(listenPort == null || listenPort in 0..65535) { "Invalid ListenPort." }
         val allowed = prefixes(p["allowedips"], "AllowedIPs")
         val endpoint = p["endpoint"] ?: error("Missing Endpoint.")
         val endpointMatch = Regex("^(\\[[0-9a-fA-F:]+]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?):([0-9]{1,5})$").matchEntire(endpoint)
