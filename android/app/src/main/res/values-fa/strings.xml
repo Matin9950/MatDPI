@@ -397,4 +397,10 @@
     <string name="protonProfileRemoveConfirm">کانفیگ ذخیره‌شده پروتون از این دستگاه حذف شود؟</string>
     <string name="protonProfileStored">کانفیگ به‌صورت امن ذخیره شد (%1$s). اتصال هنوز فعال نیست.</string>
     <string name="protonProfileInvalid">ساختار کانفیگ وایرگارد معتبر نیست.</string>
+    <string name="protonConnect">اتصال با پروتون‌وی‌پی‌ان</string>
+    <string name="protonDisconnect">قطع اتصال پروتون‌وی‌پی‌ان</string>
+    <string name="protonConnecting">در حال اتصال به پروتون‌وی‌پی‌ان…</string>
+    <string name="protonConnected">پروتون‌وی‌پی‌ان متصل است</string>
+    <string name="protonDisconnected">پروتون‌وی‌پی‌ان قطع است</string>
+    <string name="protonError">اتصال پروتون‌وی‌پی‌ان شروع نشد؛ پروفایل و مجوز VPN را بررسی کن.</string>
 </resources>

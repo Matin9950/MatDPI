@@ -30,6 +30,15 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.Toolbar
+import android.net.VpnService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import me.proton.vpn.core.api.VpnConnectionState
 
 /*
  * Settings: first what anyone may want (the language, the accent, the apps
@@ -48,6 +57,9 @@ import android.widget.Toolbar
  */
 class SettingsActivity : Activity() {
     private var pill: TextView? = null
+    private val protonUiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var protonStateJob: Job? = null
+    private var protonConnectRow: TextView? = null
 
     private companion object {
         // How long Advanced takes to unfold or fold.
@@ -56,6 +68,7 @@ class SettingsActivity : Activity() {
         const val KEY_TILE_ADDED = "quickTileAdded"
         // The VPN's consent, asked for before protection moves to VPN mode.
         const val REQUEST_VPN = 1
+        const val REQUEST_PROTON_VPN = 2
         // The swatches per row: ten in two rows, on any phone.
         const val SWATCHES_PER_ROW = 5
     }
@@ -154,6 +167,7 @@ class SettingsActivity : Activity() {
         findViewById<TextView>(R.id.ownServer).setOnClickListener { pickOwnServer() }
         showOwnServer()
         addProtonProfileRow()
+        observeProtonConnection()
 
         // QUIC and IPv6 off (#59): the engine again with its options.
         findViewById<Switch>(R.id.quicOff).apply {
@@ -621,8 +635,19 @@ class SettingsActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_PROTON_VPN) {
+            if (resultCode == RESULT_OK) ProtonVpnRuntime.connect(this) { message -> Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+            else Toast.makeText(this, R.string.protonError, Toast.LENGTH_LONG).show()
+            return
+        }
         if (requestCode != REQUEST_VPN) return
         if (resultCode == RESULT_OK) switchMode(false) else checkMode(true)
+    }
+
+    override fun onDestroy() {
+        protonStateJob?.cancel()
+        protonUiScope.cancel()
+        super.onDestroy()
     }
 
     /* The desktop's labels for the techniques (locales: strat*). */
@@ -788,6 +813,44 @@ class SettingsActivity : Activity() {
         val index = card.indexOfChild(anchor)
         card.addView(divider, index + 1)
         card.addView(row, index + 2)
+        val connect = TextView(this).apply {
+            text = getString(R.string.protonConnect)
+            textSize = 15f
+            setTextColor(getColor(R.color.text))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setPadding(anchor.paddingLeft, anchor.paddingTop, anchor.paddingRight, anchor.paddingBottom)
+            setOnClickListener {
+                val state = ProtonVpnRuntime.connectionManager(this@SettingsActivity).state.value.connectionState
+                if (state !is VpnConnectionState.Disconnected && state !is VpnConnectionState.Loading) ProtonVpnRuntime.disconnect(this@SettingsActivity)
+                else requestProtonConnection()
+            }
+        }
+        protonConnectRow = connect
+        card.addView(connect, index + 3)
+    }
+
+    private fun observeProtonConnection() {
+        protonStateJob = protonUiScope.launch {
+            ProtonVpnRuntime.connectionManager(this@SettingsActivity).state.collect { state ->
+                protonConnectRow?.text = when (state.connectionState) {
+                    is VpnConnectionState.Connected -> getString(R.string.protonDisconnect)
+                    is VpnConnectionState.Connecting, is VpnConnectionState.ConnectingToLocalAgent -> getString(R.string.protonConnecting)
+                    is VpnConnectionState.Disconnected -> getString(R.string.protonConnect)
+                    VpnConnectionState.Loading -> getString(R.string.protonConnecting)
+                }
+            }
+        }
+    }
+
+    private fun requestProtonConnection() {
+        if (!ProtonWireGuardProfile.isConfigured(this)) { editProtonProfile(); return }
+        val consent = try { VpnService.prepare(this) } catch (e: Exception) {
+            Toast.makeText(this, e.message ?: getString(R.string.protonError), Toast.LENGTH_LONG).show(); return
+        }
+        if (consent != null) {
+            try { @Suppress("DEPRECATION"); startActivityForResult(consent, REQUEST_PROTON_VPN) }
+            catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this, R.string.protonError, Toast.LENGTH_LONG).show() }
+        } else ProtonVpnRuntime.connect(this) { message -> Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
     }
 
     private fun editProtonProfile() {
