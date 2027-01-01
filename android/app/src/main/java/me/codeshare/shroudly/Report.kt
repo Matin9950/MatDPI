@@ -301,7 +301,7 @@ object Report {
         Protection.stats?.let { st ->
             o.put("stats", JSONObject().put("connsTotal", st.connsTotal).put("connsActive", st.connsActive)
                 .put("bytesUp", st.bytesUp).put("bytesDown", st.bytesDown).put("desync", st.desync)
-                .put("probeOk", st.probeOk).put("probeFail", st.probeFail).put("blocked", st.blocked).put("fallback", st.fallback))
+                .put("probeOk", st.probeOk).put("probeFail", st.probeFail).put("blocked", st.blocked))
         }
         val settings = JSONObject()
         for (file in listOf("settings", "ui")) {
@@ -344,15 +344,7 @@ object Report {
         .safe("ownDnsOnly") { AppSettings.customDnsStrict(ctx) }
         .safe("ownDnsProxy") { if (AppSettings.customDnsProxyTyped(ctx).isNotBlank()) "set" else "not set" }
         .safe("adBlock") { AdBlock.enabled(ctx) }
-        .safe("torInThisApk") { TorRoute.bundled(ctx) }
-        .safe("torLastResort") { TorRoute.enabled(ctx) }
-        .safe("torAllowed") { TorRoute.approved(ctx) }
-        .safe("torSites") { Conns.torSites(ctx).size }
-        .safe("torOwnBridges") { TorRoute.ownBridges(ctx).size }
-        .safe("torApps") { Conns.torApps(ctx).sorted().joinToString(",").ifEmpty { "none" } }
-        .safe("torOtherApps") { if (Conns.anyAppPossible(ctx)) Conns.torPackages(ctx).size else "not possible here" }
         .safe("onlyListedSites") { if (Conns.onlyMode(ctx)) Conns.onlySites(ctx).size else "off" }
-        .safe("helpOthers") { Snowflake.enabled(ctx) }
         .safe("countMeIn") { OnlineCount.enabled(ctx) }
         .safe("startAtBoot") { AppSettings.startAtBoot(ctx) }
         .safe("keepOn") { KeepOn.wanted(ctx) }
@@ -371,8 +363,6 @@ object Report {
         .safe("ownServerDown") { Protection.ownServerDown?.first }
         .safe("ownServerExitCountry") { Protection.ownServerExitCc }
         .safe("dnsGoesAround") { Protection.dnsAround }
-        .safe("torAsking") { Protection.torAsk != null }
-        .safe("torNow") { TorRoute.state }
         .safe("liteOffer") { Protection.liteOffer != null }
         .safe("alwaysOn") { Protection.alwaysOn }
         .safe("lockdown") { Protection.lockdown }
@@ -403,7 +393,7 @@ object Report {
         return APP_DOMAINS.any { h == it || h.endsWith(".$it") }
     }
 
-    private val ROUTE_ORDER = mapOf("tor" to 0, "server" to 1, "technique" to 2, "direct" to 3)
+    private val ROUTE_ORDER = mapOf("server" to 0, "technique" to 1, "direct" to 2)
 
     /* The section: this session's list, or, protection off, the one of the
      * session that ended last (kept in memory until the next start). */
