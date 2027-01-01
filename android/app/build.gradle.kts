@@ -120,8 +120,6 @@ android {
         jniLibs {
             useLegacyPackaging = true
             excludes += "lib/*/libshroudlycore.so"
-            // The lite APK: no Tor (TorRoute is then not available).
-            if (apkVariant == "lite") excludes += listOf("lib/*/libtor.so", "lib/*/liblyrebird.so")
         }
     }
 
