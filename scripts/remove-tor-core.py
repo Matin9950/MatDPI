@@ -379,7 +379,7 @@ s = updated["embedded_test"]
 s = remove_between(
     s,
     "/* 4. Apps sent through Tor on a phone:",
-    '  printf("  a phone\\'s app picked for Tor: known by the tunnel\\'s note: OK\\\\n");\n',
+    "  printf(\"  a phone's app picked for Tor: known by the tunnel's note: OK\\n\");\n",
     "embedded app Tor routing test",
 )
 updated["embedded_test"] = s
