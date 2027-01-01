@@ -848,8 +848,12 @@ class SettingsActivity : Activity() {
             Toast.makeText(this, e.message ?: getString(R.string.protonError), Toast.LENGTH_LONG).show(); return
         }
         if (consent != null) {
-            try { @Suppress("DEPRECATION"); startActivityForResult(consent, REQUEST_PROTON_VPN) }
-            catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this, R.string.protonError, Toast.LENGTH_LONG).show() }
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(consent, REQUEST_PROTON_VPN)
+            } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(this, R.string.protonError, Toast.LENGTH_LONG).show()
+            }
         } else ProtonVpnRuntime.connect(this) { message -> Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
     }
 

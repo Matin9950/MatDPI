@@ -140,7 +140,7 @@ object ProtonVpnRuntime {
         )
     }
 
-    private class ProtonNotificationFactory(private val app: Context) : ForegroundServiceNotificationFactory {
+    private class ProtonNotificationFactory : ForegroundServiceNotificationFactory {
         override val notificationId: Int = NOTIFICATION_ID
         override fun buildNotification(context: Context, state: VpnState): Notification {
             val label = when (state.connectionState) {
@@ -150,7 +150,7 @@ object ProtonVpnRuntime {
                 else -> context.getString(R.string.protonDisconnected)
             }
             return Notification.Builder(context, CHANNEL)
-                .setSmallIcon(android.R.drawable.stat_sys_vpn_ic)
+                .setSmallIcon(android.R.drawable.ic_lock_lock)
                 .setContentTitle(context.getString(R.string.app_name))
                 .setContentText(label)
                 .setOngoing(state.connectionState !is VpnConnectionState.Disconnected)
