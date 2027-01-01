@@ -248,22 +248,6 @@ class ReportActivity : Activity() {
             val body = Report.body(f, BuildConfig.VERSION_NAME, platform,
                 "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", "${Build.MANUFACTURER} ${Build.MODEL}", lang, log)
             var r = Report.send(body, "$platform/${BuildConfig.VERSION_NAME}", Protection.socksPort, Protection.socksAuth)
-            // Not through the usual way, with Tor ready: once more through
-            // Tor (Russia's networks slow Cloudflare, where codeshare.me is,
-            // down until nothing gets through, other VPNs there with it).
-            val torDone = if (!r.ok && r.error == "network" && Protection.socksPort > 0) torForReport(ctx) else null
-            if (torDone != null) {
-                val kept = Report.HOST in Conns.torEntries(ctx)
-                Protector.tell(ctx, ShroudlyVpnService.ACTION_CONNS, "TOR ${Report.HOST}")
-                AppLog.add("Report: not through the usual way; sending it through Tor")
-                try {
-                    try { Thread.sleep(800) } catch (_: InterruptedException) {}
-                    r = Report.send(body, "$platform/${BuildConfig.VERSION_NAME}", Protection.socksPort, Protection.socksAuth, timeoutMs = 90_000)
-                } finally {
-                    if (!kept) Protector.tell(ctx, ShroudlyVpnService.ACTION_CONNS, "UNTOR ${Report.HOST}")
-                    torDone()
-                }
-            }
             if (r.ok && r.ref != null) Report.record(ctx, r.ref)
             AppLog.add(if (r.ok) "Report sent to the developer: ${r.ref}" else "Report not sent (${r.error})")
             runOnUiThread {
@@ -343,29 +327,5 @@ class ReportActivity : Activity() {
         }
     }
 
-    /* Tor for a report that did not get through the usual way: running
-     * already, or started for it whether or not the user said yes to Tor for
-     * sites (the report alone goes through it; Tor is stopped again after it
-     * where they have not), waited for up to 150 s. Russia's networks freeze
-     * Cloudflare's addresses, where the report server is, after about 16 KB,
-     * and a report with its log is more: with Tor off it could not be sent at
-     * all (a Russian user, 2.6.68). Returns what to call once the report is
-     * through, or null (no Tor). Not where Tor is turned off in Settings:
-     * the engine then has no way to it. */
-    private fun torForReport(ctx: android.content.Context): (() -> Unit)? {
-        if (!TorRoute.enabled(ctx) || !TorRoute.bundled(ctx)) return null
-        if (TorRoute.state == "ready") return {}
-        val allowed = TorRoute.approved(ctx)
-        val tor = TorRoute.shared(ctx)
-        AppLog.add("Report: not through the usual way; starting Tor to send it" + if (allowed) "" else " (for the report alone)")
-        try { tor.need() } catch (_: Exception) { return null }
-        val done = { if (!allowed) try { tor.stop() } catch (_: Exception) {} }
-        val until = System.currentTimeMillis() + 150_000
-        while (System.currentTimeMillis() < until && TorRoute.state != "ready" && TorRoute.state != "failed") {
-            try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
-        }
-        if (TorRoute.state == "ready") return done
-        done()
-        return null
-    }
+
 }
