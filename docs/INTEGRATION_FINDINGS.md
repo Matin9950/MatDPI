@@ -1,10 +1,11 @@
-# Android integration findings
+# Integration findings
 
-Inspected against Shroudly `main` at `f1ea5579197ff7e25641c913223aac0697dd5bbf`.
+Inspected against Shroudly `main` at
+`f1ea5579197ff7e25641c913223aac0697dd5bbf`.
 
-## Existing Shroudly Android data path
+## Android packet path
 
-The inspected Android service documents and implements this general path:
+The Android service implements this general path:
 
 ```
 other Android apps
@@ -15,7 +16,7 @@ other Android apps
   -> network
 ```
 
-Relevant upstream files:
+Relevant upstream Android files:
 
 - `android/app/src/main/java/me/codeshare/shroudly/ShroudlyVpnService.kt`
 - `android/app/src/main/java/me/codeshare/shroudly/Engine.kt`
@@ -25,36 +26,62 @@ Relevant upstream files:
 - `android/app/src/main/cpp/Android.mk`
 - `android/app/src/main/cpp/engine_jni.c`
 
-The Android app builds native targets `shroudlycore_jni` and `hev-socks5-tunnel`. The latter is a separately pinned third-party source tree fetched by an upstream script. Therefore copying only Kotlin files would not produce a complete app.
+## Root native engine is a required Android input
 
-## Tor is coupled into more than a screen
+The Android `Android.mk` defines
+`SHROUDLY_CORE := ../../../../../core/src` and compiles the C source files
+from that shared root directory into `libshroudlycore_jni.so`. The Android
+subtree alone is therefore incomplete. The transfer must include the exact
+root `core/src` inputs, required headers, root metadata read by Gradle, and
+the separately pinned hev-socks5-tunnel source fetch process.
 
-The initial source scan found Tor-related behavior in at least:
+At the inspected upstream revision, the Android tree contains 476 files and
+the root `core/src` directory contains the shared native engine inputs.
+The hev third-party source is fetched by `android/scripts/fetch-hev.js` at a
+pinned commit and verified by a recorded SHA-256. Do not copy only the Kotlin
+screens or just `app/src/main`.
 
-- VPN service preference-change handling and restart logic (`torLastResort`, `torYes`).
-- Engine argument construction and fallback event handling.
-- Tor route state, Tor app routing, Tor approval and bridge parsing.
-- Tor/Snowflake runtime and assets.
-- Gradle packaging of `libtor.so` and `liblyrebird.so`.
-- Tests, generated app lists, resources and user-facing settings.
+## Tor is coupled into the Android service and shared engine
 
-Removing only `TorRoute.kt` or hiding the Tor screen would leave dangling references and potentially ship Tor artifacts. A complete removal must be done as one reviewed change across service, engine protocol, UI, resources, build scripts, native libraries and tests.
+Tor behavior exists in Android service state, engine arguments/events, app
+routing, connection lists, settings, diagnostics, translations, test classes,
+Snowflake/bridge assets and Gradle native-library packaging.
 
-## Proton integration decision
+It also exists in the root shared C engine: per-app routing in `appof.*`,
+per-host and IP-range routing in `conns.*`, and the generic fallback-proxy
+scheduler and route behavior in `engine.*`. The Tor fallback must be removed
+without deleting the separate user-configured own-server
+`upstream_kind` / `--upstream-file` path or the regular DPI-technique ladder.
+The `BLOCK` and `ONLY` policies and ordinary app attribution are also
+separate features that must be preserved.
 
-The current Shroudly TUN path is already owned by `ShroudlyVpnService`. Proton's Android app has its own service and tunnel lifecycle. Starting Proton's independent VPN service while MatDPI owns the TUN is not a valid integration.
+The exact affected source inventory and safe removal order are recorded in
+[ANDROID_SOURCE_AUDIT.md](ANDROID_SOURCE_AUDIT.md).
 
-Before any Proton code is imported, identify a supported Proton Core/transport boundary that can operate as an outbound transport behind MatDPI's existing packet path. If Proton requires ownership of Android's TUN, the only honest first implementation is mutually exclusive VPN modes, not simultaneous routing. No Proton adapter is implemented in this repository yet.
+## Native/third-party build inputs
 
-## Next engineering tasks
+The Android native build creates:
 
-1. Transfer the complete Android project and every required native/third-party input from the pinned Shroudly revision, excluding Tor-only artifacts only after dependency tracing.
-2. Rebrand package/application IDs and app metadata without damaging JNI package/class registration.
-3. Remove Tor service/engine protocol hooks and all UI/settings/resources/tests in one coherent patch.
-4. Add compile-time and CI source-hygiene checks; expand beyond keyword scanning to inspect native binaries and dependency graphs.
-5. Review Proton's exact modules and GPL-3.0 obligations before deciding whether integration is feasible.
-6. Only after source work, run static checks and tests. Do not generate an APK unless explicitly requested.
+- `shroudlycore_jni`: the shared C engine plus JNI bridge.
+- `hev-socks5-tunnel`: a separately fetched third-party tun2socks library.
+
+The hev fetch script records a commit, submodule pins and a tree SHA-256.
+Keep those checks or deliberately replace them with an equally reproducible
+source acquisition process. A Tor-remnant audit should scan both Android
+sources and shared native core sources, plus packaged binary contents.
+
+## Proton assessment
+
+The official Proton Android application is a full multi-module client with
+WireGuard and ProTun backends. Its WireGuard backend uses a Proton-owned
+`VpnService`; the ProTun backend uses ProtonVpnCore and Proton-specific
+session/configuration infrastructure. The inspected application-level source
+does not establish a supported local SOCKS or shared-TUN adapter for MatDPI.
+See [PROTON_FEASIBILITY.md](PROTON_FEASIBILITY.md).
 
 ## Validation status
 
-No Android build, APK build, emulator run, or device test was performed. The source findings above come from reading the upstream source files only.
+No Android build, APK build, emulator run or device test was performed.
+The GitHub Actions source-hygiene workflow has validated its shell syntax.
+Its actual Android/core scan remains deferred until the corresponding source
+directories are imported.
