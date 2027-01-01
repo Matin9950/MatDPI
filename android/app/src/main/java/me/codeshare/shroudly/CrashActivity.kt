@@ -23,12 +23,12 @@ class CrashActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-        page.addView(TextView(this).apply { text = "Shroudly: ${getString(R.string.logError)}"; textSize = 22f })
+        page.addView(TextView(this).apply { text = "MatVpn: ${getString(R.string.logError)}"; textSize = 22f })
         page.addView(Button(this).apply {
             setText(R.string.androidShareLogs)
             setOnClickListener {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_SUBJECT, "Shroudly ${BuildConfig.VERSION_NAME} crash")
+                    .putExtra(Intent.EXTRA_SUBJECT, "MatVpn ${BuildConfig.VERSION_NAME} crash")
                     .putExtra(Intent.EXTRA_TEXT, Diagnostics.toSend(report))
                 try { startActivity(Intent.createChooser(send, getString(R.string.androidShareLogs))) } catch (_: Exception) {}
             }
