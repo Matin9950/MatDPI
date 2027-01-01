@@ -109,6 +109,11 @@ class SettingsActivity : Activity() {
         Accent.apply(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        // Persian is the sole supported language and MatVpn has one fixed accent.
+        findViewById<View>(R.id.languageTitle).visibility = View.GONE
+        findViewById<View>(R.id.languageSection).visibility = View.GONE
+        findViewById<View>(R.id.accentTitle).visibility = View.GONE
+        findViewById<View>(R.id.accents).visibility = View.GONE
         Tv.rings(window)
         // The desktop's frame (Chrome): its top and the six tabs, Settings
         // chosen; the bar with a way back is not needed then.
