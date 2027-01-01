@@ -124,8 +124,6 @@ object Diagnostics {
         else -> variant
     }
 
-    /* Where Tor stands: whether this copy has it, the setting, the user's
-     * yes (TorAsk), what it is doing, and what it carried this session. */
     fun torLine(bundled: Boolean, enabled: Boolean, approved: Boolean, state: String, progress: Int, carried: Long): String {
         if (!bundled) return "not in this copy"
         if (!enabled) return "turned off in Settings"
@@ -168,8 +166,6 @@ object Diagnostics {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         sb.append("Network: ").append(if (cm != null) Net.describe(cm) else "unknown").append('\n')
         sb.append("Battery: ").append(battery(ctx)).append('\n')
-        sb.append("Tor (the last way out): ").append(torLine(TorRoute.bundled(ctx), TorRoute.enabled(ctx), TorRoute.approved(ctx),
-            TorRoute.state, TorRoute.progress, Protection.stats?.fallback ?: 0L)).append('\n')
         val on = Protection.state == Protection.State.ON && Protection.startedAt > 0
         sb.append(protectionLine(Protection.state.name.lowercase(Locale.ROOT), Protection.errorDetail,
             if (on) android.os.SystemClock.elapsedRealtime() - Protection.startedAt else -1L,
