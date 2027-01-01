@@ -84,6 +84,8 @@ transformations into ProTun's encrypted tunnel.
 
 ## Status
 
-This is a source-backed design only. No MatDPI source, Rust crate, AAR,
-service, account integration or adapter has been added or tested. No APK or
-Android build has been run.
+The official ProTUN repository is pinned as a Git submodule at the exact
+revision above. This remains a source-backed design, not a working adapter:
+the Rust/UniFFI module is not wired into MatDPI's Gradle graph, no account
+integration or user-facing Proton mode exists, and no Android build, APK
+build, or device test has been run.

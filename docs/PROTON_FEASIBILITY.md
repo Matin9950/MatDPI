@@ -155,7 +155,10 @@ covers every dependency.
 
 ## MatDPI status
 
-No Proton source, Rust crate, AAR, dependency, account code, service or adapter
-has been imported into MatDPI. The shared-TUN route is **confirmed at source
-API level**, but no adapter has been implemented or executed. No Android
-build, APK build, emulator run or device test has been performed.
+The official ProTUN repository is pinned as the `third_party/proton-protun`
+Git submodule at the exact revision in this document. The shared-TUN route is
+**confirmed at source API level** through `Connection.unix_connect`, but the
+Rust/UniFFI build module is not yet integrated into MatDPI's Gradle graph.
+No adapter, account provisioning, or user-facing Proton mode has been
+implemented or executed. No Android build, APK build, emulator run, or device
+test has been performed.
