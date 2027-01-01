@@ -302,7 +302,7 @@ if proxy_start < 0 or proxy_end < 0:
 proxy_chunk = s[proxy_start:proxy_end]
 proxy_chunk = replace_once(
     proxy_chunk,
-    "  uint64_t t0 = now_ms();\\n",
+    "  uint64_t t0 = now_ms();\n",
     "",
     "proxy_open timing local",
 )
