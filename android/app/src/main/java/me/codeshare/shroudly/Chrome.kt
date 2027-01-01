@@ -87,7 +87,7 @@ object Chrome {
         }
         row.addView(ImageView(a).apply {
             // The logo chosen in Settings, as on the home screen.
-            setImageResource(Logos.picture(Logos.id(a)))
+            setImageResource(R.drawable.matvpn_mark)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(a, 36f), dp(a, 36f)))
         val names = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
@@ -260,10 +260,10 @@ object Chrome {
             gravity = Gravity.CENTER_HORIZONTAL
         })
         // "A Codeshare product", the brand stronger, as under the desktop's tabs.
-        val parts = a.getString(R.string.footerProduct).split("{brand}")
+        val parts = listOf("", "")
         val sb = SpannableStringBuilder(parts.getOrElse(0) { "" })
         val at = sb.length
-        sb.append("Codeshare")
+        sb.append("MatVpn")
         sb.setSpan(StyleSpan(Typeface.BOLD), at, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.setSpan(ForegroundColorSpan(a.getColor(R.color.text_dim)), at, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         sb.append(parts.getOrElse(1) { "" })
