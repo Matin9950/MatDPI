@@ -124,13 +124,6 @@ object Diagnostics {
         else -> variant
     }
 
-    fun torLine(bundled: Boolean, enabled: Boolean, approved: Boolean, state: String, progress: Int, carried: Long): String {
-        if (!bundled) return "not in this copy"
-        if (!enabled) return "turned off in Settings"
-        val now = if (state == "starting" && progress > 0) "starting ($progress%)" else state
-        return "on; ${if (approved) "allowed by the user" else "not allowed yet (asked when a site needs it)"}; now $now; $carried connections carried"
-    }
-
     /* What the clipboard and another app are handed at once. Mail apps cut
      * what is pasted at 65,536 letters, as WhatsApp does: a log sent to us in
      * December 2026 ended a month before the trouble it was sent for. Android

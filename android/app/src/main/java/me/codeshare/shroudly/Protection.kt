@@ -62,9 +62,6 @@ object Protection {
     @Volatile var startedAt = 0L
     /* Apps' lookups go around the tunnel (DnsNotice): said in the window too. */
     @Volatile var dnsAround = false
-    /* The lite APK: a site stayed shut that the full APK's Tor could open
-     * (LiteOffer); its name, null when nothing is offered. */
-    @Volatile var liteOffer: String? = null
     // How Android runs this VPN, and whether it carries IPv6 (for "Share logs").
     @Volatile var alwaysOn = false
     @Volatile var lockdown = false
@@ -103,7 +100,7 @@ object Protection {
         state = s
         if (s == State.STARTING) { errorRes = 0; errorDetail = null }
         if (s != State.ON) { socksPort = 0; socksAuth = null; proxyPortTaken = 0 }
-        if (s == State.OFF) { stats = null; startedAt = 0; dnsAround = false; liteOffer = null; proxyOnly = false; national = null; ownServerDown = null; ownServerExit = null; ownServerExitCc = null }
+        if (s == State.OFF) { stats = null; startedAt = 0; dnsAround = false; proxyOnly = false; national = null; ownServerDown = null; ownServerExit = null; ownServerExitCc = null }
         changed()
     }
 

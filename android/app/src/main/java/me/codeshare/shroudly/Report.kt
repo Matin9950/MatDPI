@@ -188,8 +188,8 @@ object Report {
      * protection ended by itself, the engine stuck, apps getting nothing
      * back: fault()), for a day, and gone again as soon as a report is
      * sent; everywhere, every country (the owner, 2026-11-16: most reports
-     * were about what no app on the phone can change, blocked addresses, Tor
-     * not allowed, a network down, and they buried the rest). The same rule
+     * were about what no app on the phone can change, blocked addresses,
+     * network outages, and they buried the rest). The same rule
      * on the desktop (electron/report-check.js) and the Apple apps
      * (Report.swift). Pure, for the tests. */
     const val FAULT_SHOWS_MS = 24 * 60 * 60 * 1000L
@@ -363,7 +363,6 @@ object Report {
         .safe("ownServerDown") { Protection.ownServerDown?.first }
         .safe("ownServerExitCountry") { Protection.ownServerExitCc }
         .safe("dnsGoesAround") { Protection.dnsAround }
-        .safe("liteOffer") { Protection.liteOffer != null }
         .safe("alwaysOn") { Protection.alwaysOn }
         .safe("lockdown") { Protection.lockdown }
         .safe("ipv6") { Protection.ipv6 }
@@ -418,7 +417,7 @@ object Report {
      * (electron/report.js connsText): the names Shroudly did something to,
      * the apps' names and the addresses apps connect to however they went,
      * and anything refused; other untouched names (the user's browsing)
-     * left out. Tor first, then techniques, then the
+     * left out. Techniques, then the
      * busiest; at most `max`. */
     fun connsText(rows: List<Conns.Row>, max: Int = 60): String {
         val list = rows.filter { it.host.isNotEmpty() && (it.route != "direct" || isApp(it.host) || isAddress(it.host) || it.refused > 0) }
