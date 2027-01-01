@@ -35,7 +35,9 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install pinned Android NDK
         run: sdkmanager "ndk;28.1.13356709"
