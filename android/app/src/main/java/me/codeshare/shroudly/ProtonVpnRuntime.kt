@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import me.proton.vpn.core.api.Dependencies
@@ -21,6 +22,7 @@ import me.proton.vpn.core.api.ProtonVpnConnectionManager
 import me.proton.vpn.core.api.ProtonVpnCore
 import me.proton.vpn.core.api.SystemEventHandler
 import me.proton.vpn.core.api.VpnConnectionState
+import me.proton.vpn.core.api.VpnDisconnectError
 import me.proton.vpn.core.api.VpnState
 import uniffi.protun.LogLevel
 import java.security.KeyStore
@@ -74,6 +76,17 @@ object ProtonVpnRuntime {
                 },
             )
             core = created
+            // If Android revokes Proton because the user starts MatDPI (or
+            // another VPN), do not auto-restore Proton over the new VPN.
+            scope.launch {
+                created.connectionManager.state.collect { state ->
+                    val disconnected = state.connectionState as? VpnConnectionState.Disconnected
+                    if (disconnected?.error == VpnDisconnectError.ServiceRevoked) {
+                        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                            .edit().putBoolean(WANTED, false).apply()
+                    }
+                }
+            }
             return created.connectionManager
         }
     }
