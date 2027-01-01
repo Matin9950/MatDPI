@@ -92,12 +92,12 @@ class ReportTest {
         val rows = listOf(
             Conns.Row("auth.riotgames.com", 0, 9, 0, 0, "direct", false, 0),
             Conns.Row("discord.com", 1, 2, 0, 0, "technique", false, 0),
-            Conns.Row("pulsar.roblox.com", 0, 1, 0, 0, "tor", false, 2),
+            Conns.Row("pulsar.roblox.com", 0, 1, 0, 0, "server", false, 2),
             Conns.Row("news.example", 0, 50, 0, 0, "direct", false, 0),
         )
         val t = Report.connsText(rows).split("\n")
         assertEquals(3, t.size)
-        assertEquals("pulsar.roblox.com  tor  1 conns  up 0 B, down 0 B  (2 refused)", t[0])
+        assertEquals("pulsar.roblox.com  server  1 conns  up 0 B, down 0 B  (2 refused)", t[0])
         assertTrue(t[1].startsWith("discord.com  technique"))
         assertTrue(t[2].startsWith("auth.riotgames.com  direct  9 conns"))
         assertEquals("(none)", Report.connsText(emptyList()))
