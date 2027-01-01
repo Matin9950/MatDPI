@@ -169,9 +169,9 @@
     <string name="excludedAppsCount">برنامه‌هایی که از MatVpn عبور نمی‌کنند: {count}</string>
     <string name="excludedAppsDesc">ترافیک آن‌ها مستقیم و بدون گذر از MatVpn بیرون می‌رود: مثلاً بازی‌ای که به آن نیازی ندارد.</string>
     <string name="followCodeshare">MatVpn</string>
-    <string name="followDesc">Updates, release notes and ways to improve MatVpn.</string>
-    <string name="followDeveloper">MatVpn team</string>
-    <string name="followTitle">About MatVpn</string>
+    <string name="followDesc">خبرها، تغییرات نسخه‌ها و مسیر پیشرفت MatVpn.</string>
+    <string name="followDeveloper">تیم MatVpn</string>
+    <string name="followTitle">دربارهٔ MatVpn</string>
     <string name="followTv">این‌ها را روی تلفن یا رایانهٔ خود باز کنید:</string>
     <string name="footerProduct">MatVpn</string>
     <string name="glassSurface">شیشهٔ مایع</string>
@@ -196,7 +196,7 @@
     <string name="logoAccent">رنگ از نماد پیروی کند</string>
     <string name="logoAccentDesc">رنگ برنامه با نماد انتخاب‌شده هماهنگ می‌شود. انتخاب یک رنگ در بالا این را خاموش می‌کند.</string>
     <string name="logoChoice">لوگو</string>
-    <string name="logoChoiceDesc">MatVpn identity and app icon.</string>
+    <string name="logoChoiceDesc">هویت بصری و نماد برنامهٔ MatVpn.</string>
     <string name="logoCountries">کشورها</string>
     <string name="logoDays">روزهای ویژه</string>
     <string name="logoStyles">سبک‌ها</string>
@@ -358,7 +358,7 @@
     <string name="tabConnection">اتصال</string>
     <string name="tabGeneral">عمومی</string>
     <string name="tabSharing">سرور و اشتراک‌گذاری</string>
-    <string name="tagline">Private by design. Free to connect.</string>
+    <string name="tagline">حریم خصوصی، از پایه. اتصال، بی‌مرز.</string>
     <string name="techniqueLabel">تکنیک</string>
     <string name="testing">در حال آزمایش…</string>
     <string name="theme">پوسته</string>
