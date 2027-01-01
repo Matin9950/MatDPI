@@ -3,7 +3,6 @@ package me.codeshare.shroudly
 import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
@@ -22,8 +21,10 @@ object Lang {
     fun names(ctx: Context): Array<String> = ctx.resources.getStringArray(R.array.language_names)
 
     /* MatVpn always uses Persian (Iran). */
+    @Suppress("UNUSED_PARAMETER")
     fun chosen(ctx: Context): String = "fa-IR"
 
+    @Suppress("UNUSED_PARAMETER")
     fun set(ctx: Context, tag: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ctx.getSystemService(LocaleManager::class.java)?.applicationLocales = LocaleList.forLanguageTags("fa-IR")
