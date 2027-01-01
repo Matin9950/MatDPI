@@ -50,12 +50,14 @@ def remove_line(text: str, line: str, label: str) -> str:
 # appof: retain process/UID attribution and APPS reporting, remove only the
 # per-app Tor allowlist and its generation counter.
 s = updated["appof_c"]
-for declaration in (
-    "static atomic_int g_npick;\n",
-    "static atomic_uint g_gen;\n",
-    "static char g_pick[APPOF_MAX][APPOF_KEY];\n",
-):
-    s = remove_line(s, declaration.rstrip("\n"), "appof global " + declaration.strip())
+s = replace_once(
+    s,
+    "static atomic_int g_ready, g_npick;",
+    "static atomic_int g_ready;",
+    "appof pick counter",
+)
+s = remove_line(s, "static atomic_uint g_gen;", "appof generation counter")
+s = remove_line(s, "static char g_pick[APPOF_MAX][APPOF_KEY];", "appof picked-app table")
 s = remove_between(s, "static int picked(const char *key)", "void appof_set_lookup", "appof Tor selection API")
 s = remove_between(s, "int appof_tor(const app_flow *f)", "void appof_whose", "appof Tor flow test")
 s = s.replace("  atomic_store(&g_npick, 0);\n  atomic_fetch_add(&g_gen, 1);\n", "", 1)
