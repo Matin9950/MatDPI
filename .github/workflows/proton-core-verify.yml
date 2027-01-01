@@ -22,6 +22,10 @@ on:
       - '.github/workflows/proton-core-verify.yml'
   workflow_dispatch:
 
+concurrency:
+  group: proton-core-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
