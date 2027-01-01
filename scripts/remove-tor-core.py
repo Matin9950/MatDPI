@@ -295,12 +295,18 @@ s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
 s = replace_once(s, "    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }", "proxy site rejection Tor flag")
 s = replace_once(s, "    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (code != 200) { sock_close(s); return SOCK_INVALID; }", "HTTP proxy rejection Tor flag")
 s = replace_once(s, "  int wait_ms = x->fallback ? 45000 : 15000;", "  int wait_ms = 15000;", "upstream connect timeout")
-s = replace_once(
-    s,
-    "  sock_set_timeouts(s, wait_ms);\\n  uint64_t t0 = now_ms();\\n  int greeted = 0;",
-    "  sock_set_timeouts(s, wait_ms);\\n  int greeted = 0;",
-    "fallback proxy timing",
+proxy_start = s.find("static sock_t proxy_open(")
+proxy_end = s.find("/* ── datagrams through the user's own server", proxy_start)
+if proxy_start < 0 or proxy_end < 0:
+    raise RuntimeError("proxy_open boundary missing")
+proxy_chunk = s[proxy_start:proxy_end]
+proxy_chunk = replace_once(
+    proxy_chunk,
+    "  uint64_t t0 = now_ms();\\n",
+    "",
+    "proxy_open timing local",
 )
+s = s[:proxy_start] + proxy_chunk + s[proxy_end:]
 s = replace_once(s, "  /* Tor through bridges takes longer to reach a site than a server of the", "  /* The configured upstream proxy has a bounded response time. */\\n  /* Tor through bridges takes longer to reach a site than a server of the", "temporary proxy comment marker") if False else s
 s = replace_once(
     s,
