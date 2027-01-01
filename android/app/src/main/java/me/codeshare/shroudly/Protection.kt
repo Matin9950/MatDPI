@@ -38,18 +38,18 @@ object Protection {
      * its own (the engine tells only what it newly learns), so after the
      * first visit the count stayed at 0. Those are counted from the
      * Connections list, as on the desktop (engine-manager.js _openedFrom): a
-     * name that got an answer through a technique, Tor or the user's own
+     * name that got an answer through a technique or the user's own
      * server, once while protection runs. ms -1: no time of its own. */
     fun openedFrom(ctx: android.content.Context, rows: List<Conns.Row>, techniqueOf: (String) -> String) {
         val now = System.currentTimeMillis()
         for (r in rows) {
             if (r.host.isEmpty() || r.blocked || r.down <= 0) continue
-            if (r.route != "technique" && r.route != "server" && r.route != "tor") continue
+            if (r.route != "technique" && r.route != "server") continue
             if (openedHosts.contains(r.host)) continue
             if (openedHosts.size > 400) openedHosts.clear()
             if (!openedHosts.add(r.host)) continue
             openedCount += 1
-            val technique = when (r.route) { "tor" -> "Tor"; "technique" -> techniqueOf(r.host); else -> "" }
+            val technique = if (r.route == "technique") techniqueOf(r.host) else ""
             val at = if (r.ago >= 0) now - r.ago else now
             val last = lastOpened
             if (last == null || at >= last.at) lastOpened = Opened(r.host, technique, -1L, at)
@@ -62,9 +62,6 @@ object Protection {
     @Volatile var startedAt = 0L
     /* Apps' lookups go around the tunnel (DnsNotice): said in the window too. */
     @Volatile var dnsAround = false
-    /* A site needs Tor and the user has not said yes yet (TorAsk): its name
-     * ("" when the engine did not give one), null when nothing is asked. */
-    @Volatile var torAsk: String? = null
     /* The lite APK: a site stayed shut that the full APK's Tor could open
      * (LiteOffer); its name, null when nothing is offered. */
     @Volatile var liteOffer: String? = null
@@ -106,7 +103,7 @@ object Protection {
         state = s
         if (s == State.STARTING) { errorRes = 0; errorDetail = null }
         if (s != State.ON) { socksPort = 0; socksAuth = null; proxyPortTaken = 0 }
-        if (s == State.OFF) { stats = null; startedAt = 0; dnsAround = false; torAsk = null; liteOffer = null; proxyOnly = false; national = null; ownServerDown = null; ownServerExit = null; ownServerExitCc = null }
+        if (s == State.OFF) { stats = null; startedAt = 0; dnsAround = false; liteOffer = null; proxyOnly = false; national = null; ownServerDown = null; ownServerExit = null; ownServerExitCc = null }
         changed()
     }
 
