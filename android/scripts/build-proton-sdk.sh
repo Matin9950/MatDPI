@@ -24,10 +24,12 @@ trap cleanup EXIT
 cd "$PROTON_ROOT"
 cargo update
 cargo update -p pvpnclient --precise 1.5.1
-cargo update -p proton-boringtun --precise 3.0.0
-cargo tree -i proton-os-interface@0.2.7
-if cargo tree -i proton-os-interface@0.3.11; then
-  cargo update -p proton-os-interface@0.3.11 --precise 0.2.7
+# pvpnclient 1.5.1 requires proton-os-interface 0.3.x; keep BoringTun 3.0.2,
+# which uses the same OS-interface generation. Older BoringTun 3.0.0 uses 0.2.x.
+cargo tree -i proton-os-interface@0.3.11
+if cargo tree -i proton-os-interface@0.2.7; then
+  echo "Unexpected second proton-os-interface generation in the dependency graph." >&2
+  exit 1
 fi
 cargo tree -d
 

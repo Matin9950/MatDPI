@@ -16,14 +16,14 @@ cargo update
 if errorlevel 1 goto :fail
 cargo update -p pvpnclient --precise 1.5.1
 if errorlevel 1 goto :fail
-cargo update -p proton-boringtun --precise 3.0.0
+rem pvpnclient 1.5.1 requires proton-os-interface 0.3.x. Keep BoringTun 3.0.2,
+rem which uses the same OS-interface generation; BoringTun 3.0.0 uses 0.2.x.
+cargo tree -i proton-os-interface@0.3.11
 if errorlevel 1 goto :fail
 cargo tree -i proton-os-interface@0.2.7
-if errorlevel 1 goto :fail
-cargo tree -i proton-os-interface@0.3.11
 if not errorlevel 1 (
-  cargo update -p proton-os-interface@0.3.11 --precise 0.2.7
-  if errorlevel 1 goto :fail
+  echo Unexpected second proton-os-interface generation in dependency graph.
+  goto :fail
 )
 cargo tree -d
 if errorlevel 1 goto :fail
