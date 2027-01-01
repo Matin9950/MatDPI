@@ -88,23 +88,11 @@
  * its turn by about the time the old ladder gave up. That matters twice.
  * The technique that opens a site may come late in the list (Türk Telekom,
  * Turkcell Superonline): it is found on the first visit, not the third. And
- * the last way out is for a name every technique failed on, never for one a
- * ladder merely ran out of time on: from 2.6.54 to 2.6.74 a ladder's time
- * running out was enough, the name went to the former fallback and the search stopped there,
- * so on such networks sites used that slow fallback even when a technique opened
- * ("it worked in the old version"). LEG_MAX holds the whole list beside the
- * untouched request, so no connection has to go while the ladder runs: a
- * technique whose answer comes seconds late (a slow path) is still the one
- * that opens the site. ATT_BUDGET_ALL_MS: the most a ladder that does this
- * may take in all. */
-/* Sized to the list: three batches for the whole of it, two for a name whose
- * site the last way out carries, so that its time to the last way out stays
- * what it was. They were 7 and 10 for the 19 or 20 techniques of 2.6.82; the
- * three added after them (22 or 23) would have made four batches and three,
- * a wait of VERIFY_SILENT_MS more before the last way out for a name nothing
- * opens, and an app that gives up on a connection in two seconds (Instagram
- * on Irancell) no longer sent there at once after a few. One more connection
- * a batch keeps the count. */
+ * every technique is given a chance within the bounded budget. LEG_MAX holds
+  * the whole list beside the untouched request, so no connection has to go
+  * while the ladder runs: a technique whose answer comes seconds late is still
+  * the one that opens the site. ATT_BUDGET_ALL_MS is the maximum time the
+  * ladder may take in all. */
 #define BURST_BATCH        8
 #define BURST_GAP_MS       40
 #define ATT_BUDGET_ALL_MS  24000

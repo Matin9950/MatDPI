@@ -140,7 +140,6 @@ static void defaults(void) {
   g_auth_file[0] = 0;
   g_gate_auth_file[0] = 0;
   g_upstream_file[0] = 0;
-  g_fallback_file[0] = 0;
   g_parent_pid = 0;
   g_adblock_file[0] = 0;
   /* No list and no exceptions from an earlier run (embedded). */
