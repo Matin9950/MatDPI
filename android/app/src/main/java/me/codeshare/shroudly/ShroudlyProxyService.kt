@@ -83,7 +83,6 @@ class ShroudlyProxyService : Service() {
     private val adblockCheck = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CompletableFuture<EngineEvent.AdblockCheck>?>(null)
     private val adblockFetching = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var active = false
-    // The sites that made Tor start, said once each (EngineEvent.Fallback).
     private val torNeedTold = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
     // This session has been counted as a day protection worked (Usage).
     @Volatile private var workedToday = false
@@ -124,8 +123,6 @@ class ShroudlyProxyService : Service() {
             ShroudlyVpnService.ACTION_CONNS -> {
                 val what = intent.getStringExtra("what") ?: "CONNS"
                 if (Conns.COMMAND.matches(what)) work.execute { if (active) engine?.send(what) }
-                // Tor just became ready (TorRoute): the Tor list again (see the VPN service).
-                else if (what == Conns.TOR_AGAIN) work.execute { if (active) Conns.torAgain(this).takeIf { it.isNotEmpty() }?.let { engine?.send(it.joinToString("\n")) } }
                 if (!active && Protection.state == Protection.State.OFF) stopSelf()
                 return if (active) START_STICKY else START_NOT_STICKY
             }
@@ -148,9 +145,6 @@ class ShroudlyProxyService : Service() {
                 if (intent.getStringExtra("what") == "strategy") work.execute { restartEngine("restarted with the technique chosen in Settings") }
                 if (intent.getStringExtra("what") == "network") work.execute { restartEngine("restarted with the network settings chosen in Settings") }
                 if (intent.getStringExtra("what") == "ownServer") work.execute { restartEngine("restarted with the server chosen in Settings") }
-                if (intent.getStringExtra("what") == "torLastResort") work.execute { restartEngine("restarted with the last way out ${if (TorRoute.enabled(this)) "on" else "off"}") }
-                // The user said yes to Tor (TorAsk's card): it starts now.
-                if (intent.getStringExtra("what") == "torYes") work.execute { log("The last way out: allowed by the user; Tor starts and stays allowed"); if (active) torRoute.need() }
                 // Another DNS server: from the next lookup on, nothing restarted.
                 if (intent.getStringExtra("what") == "dns") work.execute { if (active) { doh?.let { AppSettings.applyDns(this, it) }; engine?.send(if (AppSettings.customDnsStrict(this)) "DNS-STRICT 1" else "DNS-STRICT 0"); engine?.send("DNS-CLEAR") } }
                 if (!active && Protection.state == Protection.State.OFF) stopSelf()
@@ -218,9 +212,6 @@ class ShroudlyProxyService : Service() {
             AppSettings.applyDns(this, d)
             dohPort = try { d.start() } catch (e: Exception) { log("Encrypted DNS unavailable: ${e.message}"); 0 }
             doh = if (dohPort > 0) d else null
-            // Tor's webtunnel bridges are looked up here, never with the
-            // network's DNS (TorRoute.pin).
-            torRoute.resolver = if (dohPort > 0) { name -> Dns.firstA(d.resolve(Dns.buildQuery(name, 1, (Math.random() * 65535).toInt()), System.nanoTime() / 1_000_000 + 4_000)) } else null
             val wanted = ProxyPort.remembered(this)
             port = spawn(wanted)
             ProxyPort.remember(this, port)
@@ -266,10 +257,8 @@ class ShroudlyProxyService : Service() {
             val e = Engine(::log, ShroudlyVpnService::logSite, ::onEvent, ::onExit)
             engine = e
             val upstream = ownServer.fileFor(AppSettings.ownServer(this))
-            // The last way out (TorRoute), as with the VPN.
-            val fallback = if (upstream == null && TorRoute.enabled(this)) torRoute.portFile() else { torRoute.stop(); null }
             // No password and no stand-in range: apps reach it by name or address.
-            val started = e.start(Engine.args(at, dohPort, blockIps, null, null, AdBlock.listFile(this), AdBlock.allow(this), AppSettings.strategy(this), AppSettings.customDnsStrict(this), AppSettings.quicOff(this), AppSettings.ipv6Off(this), upstream, AppSettings.decoyNames(this), fallback, RemoteConfig.engineArgs(this)))
+            val started = e.start(Engine.args(at, dohPort, blockIps, null, null, AdBlock.listFile(this), AdBlock.allow(this), AppSettings.strategy(this), AppSettings.customDnsStrict(this), AppSettings.quicOff(this), AppSettings.ipv6Off(this), upstream, AppSettings.decoyNames(this), RemoteConfig.engineArgs(this)))
             upstream?.delete()
             if (started) {
                 doh?.socksPort = at
@@ -328,18 +317,15 @@ class ShroudlyProxyService : Service() {
             is EngineEvent.UdpFull -> log(ev.line)
             is EngineEvent.UdpMute -> ShroudlyVpnService.logSite(ev.line)
             is EngineEvent.UdpAsk -> ShroudlyVpnService.logSite(ev.line)
-            is EngineEvent.FallbackSkip -> if (ev.host.isNotEmpty()) ShroudlyVpnService.logSite(ev.line)
             is EngineEvent.Stats -> {
                 // Carried traffic: a day protection worked (Usage), once a session.
                 if (ev.bytesDown > 0 && !workedToday && active && Protection.troubleRes == 0) { workedToday = true; Usage.worked(this) }
-                torRoute.noteUse(ev.fallback)
                 Protection.stats = ev
                 // The Connections list every 10 samples: the Statistics page's
                 // history (SiteHistory) and the sites opened (Protection.openedFrom);
                 // written down every 300.
                 if (active && ++historyTicks % 10 == 0) { work.execute { if (active) engine?.send("CONNS") }; if (historyTicks % 300 == 0) SiteHistory.save(this)
-                    // The Tor bridge store, renewed once a day has passed (soon after the start, then every ~hour).
-                    if (historyTicks % 1800 == 10) BridgeStore.renewIfDue(this) }
+                    }
                 Protection.changed()
             }
             is EngineEvent.Adblock -> when {
@@ -349,12 +335,6 @@ class ShroudlyProxyService : Service() {
             is EngineEvent.AdblockCheck -> adblockCheck.getAndSet(null)?.complete(ev)
             is EngineEvent.Error -> log("engine: ${ev.message}")
             is EngineEvent.Upstream -> if (!ev.ok) ownServer.down(OwnServer.localIf(OwnServer.whyCode(ev.why), AppSettings.ownServer(this)?.host))
-            // Tor only once the user said yes (issue #77); until then asked.
-            is EngineEvent.Fallback -> if (!ev.ok) { if (ev.why != "file unusable" && active) { if (TorRoute.approved(this)) { if (ev.host.isNotEmpty() && TorRoute.state != "ready" && torNeedTold.add(ev.host)) ShroudlyVpnService.logSite("${ev.host}: no technique got through; the last way out (Tor) is needed for it"); torRoute.need() } else TorAsk.ask(this, ev.host) } } else {
-                ShroudlyVpnService.logSite("${ev.host}: no technique got through; opened through the last way out (Tor)")
-                if (ev.host.isNotEmpty()) TorNotice.used(this, ev.host)
-            }
-            is EngineEvent.Direct -> if (ev.host.isNotEmpty()) ShroudlyVpnService.logSite(ev.line)
             is EngineEvent.DnsAround -> DnsNotice.around(this)
             else -> {}
         }
@@ -368,12 +348,6 @@ class ShroudlyProxyService : Service() {
             if (told.size > 400) told.clear()
             told.add("${ev.kind} ${ev.host}")
         }
-        // The lite APK, a site the full one would take to Tor (LiteOffer).
-        if (!ev.raw && LiteOffer.lite && LiteOffer.wants(ev.kind, ev.alert, ev.stage)) LiteOffer.offer(this, ev.host)
-        // The full APK with the last way out turned off: asked again, now and then (TorAsk.askAgain),
-        // for every site Tor would have carried: still blocked after every technique, cut each
-        // time, or with no address that answers (YouTube and Instagram in Iran are the last kind).
-        if (!ev.raw && !LiteOffer.lite && LiteOffer.wants(ev.kind, ev.alert, ev.stage)) TorAsk.askAgain(this, ev.host)
         when (ev.kind) {
             "bypass" -> {
                 val raw = ev.strategy.startsWith("raw-")
@@ -556,8 +530,6 @@ class ShroudlyProxyService : Service() {
         }
     }
 
-    // The last way out (TorRoute): Tor, for sites nothing else opened.
-    private val torRoute by lazy { TorRoute.shared(this) }
     private val connsCollector = Conns.Collector { rows ->
         SiteHistory.sample(this, rows)
         val now = System.currentTimeMillis()
@@ -571,10 +543,6 @@ class ShroudlyProxyService : Service() {
         SiteHistory.save(this)
         Saver.shared.write()
         active = false
-        // Kept a few minutes: a quick Stop and Start goes on with it.
-        torRoute.linger()
-        TorNotice.reset()
-        TorAsk.reset()
         Protection.trouble(0)
         network?.stop(getSystemService(ConnectivityManager::class.java))
         network = null
@@ -657,8 +625,6 @@ class ShroudlyProxyService : Service() {
     private fun endOldConnections(line: String) {
         kept.clear()
         log(line)
-        // Tor's bridge connection went with the old network too.
-        torRoute.networkChanged()
         restartEngine("restarted on its port, so apps' connections end")
     }
 
