@@ -295,7 +295,12 @@ s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
 s = replace_once(s, "    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }", "proxy site rejection Tor flag")
 s = replace_once(s, "    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (code != 200) { sock_close(s); return SOCK_INVALID; }", "HTTP proxy rejection Tor flag")
 s = replace_once(s, "  int wait_ms = x->fallback ? 45000 : 15000;", "  int wait_ms = 15000;", "upstream connect timeout")
-s = remove_line(s, "  uint64_t t0 = now_ms();", "fallback proxy timing")
+s = replace_once(
+    s,
+    "  sock_set_timeouts(s, wait_ms);\\n  uint64_t t0 = now_ms();\\n  int greeted = 0;",
+    "  sock_set_timeouts(s, wait_ms);\\n  int greeted = 0;",
+    "fallback proxy timing",
+)
 s = replace_once(s, "  /* Tor through bridges takes longer to reach a site than a server of the", "  /* The configured upstream proxy has a bounded response time. */\\n  /* Tor through bridges takes longer to reach a site than a server of the", "temporary proxy comment marker") if False else s
 s = replace_once(
     s,
