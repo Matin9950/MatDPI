@@ -46,6 +46,17 @@ def remove_between(text: str, start: str, end: str, label: str) -> str:
 def remove_line(text: str, line: str, label: str) -> str:
     return replace_once(text, line + "\n", "", label)
 
+def replace_between(text: str, start: str, end: str, replacement: str, label: str) -> str:
+    a = text.find(start)
+    if a < 0:
+        raise RuntimeError(f"{label}: start marker missing")
+    if text.find(start, a + len(start)) >= 0:
+        raise RuntimeError(f"{label}: start marker is not unique")
+    b = text.find(end, a + len(start))
+    if b < 0:
+        raise RuntimeError(f"{label}: end marker missing")
+    return text[:a] + replacement + text[b:]
+
 
 # appof: retain process/UID attribution and APPS reporting, remove only the
 # per-app Tor allowlist and its generation counter.
@@ -333,10 +344,14 @@ s = remove_between(
 
 # Remove early per-app and per-domain Tor routing. The user's own upstream
 # path immediately above these branches is intentionally retained.
-s = remove_between(
+s = replace_between(
     s,
     "  /* A program the user sends through Tor, all of it. */",
     "  if (rq.blockpage) {",
+    "  /* Only listed names are worked on, and this is not one: out as it is. */\\n"
+    "  if (!rq.blockpage && conns_only_skip(rq.host)) { via_plain(client, &rq); goto done; }\\n\\n"
+    "  /* The user's own server carries it (see via_upstream). */\\n"
+    "  if (g_cfg.upstream_kind && upstream_carries(rq.host)) { via_upstream(client, &rq, first); goto done; }\\n\\n",
     "early Tor app/site routing",
 )
 s = replace_once(
