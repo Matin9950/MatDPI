@@ -178,6 +178,22 @@ object Glass {
             if (b.isEmpty) return
             val pic = picture(ctx, b.width(), b.height()) ?: return
             canvas.drawBitmap(pic, null, b, paint)
+            // Soft pastel ambient light makes the translucent glass panes
+            // readable against the map without competing with their content.
+            val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+            val radius = maxOf(b.width(), b.height()) * 0.62f
+            glow.shader = RadialGradient(
+                b.width() * 0.12f, b.height() * 0.16f, radius,
+                intArrayOf(Color.argb(0x38, 0xB8, 0xAE, 0xCF), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(b, glow)
+            glow.shader = RadialGradient(
+                b.width() * 0.92f, b.height() * 0.72f, radius * 0.82f,
+                intArrayOf(Color.argb(0x2C, 0xA6, 0xC8, 0xBC), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(b, glow)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: ColorFilter?) {}
