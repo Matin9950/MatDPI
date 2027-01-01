@@ -19,8 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 /*
- * Follow Shroudly (About → Follow Shroudly): Codeshare's accounts, then its
- * developer's. A tap opens one in its app or the browser. A TV may have no
+ * MatVpn project links. A tap opens the official repository in the browser. A TV may have no
  * browser at all, so there the address is shown in full under each name,
  * to be opened on a phone or computer, and a tap that finds nothing to open
  * it with says the address. The same list as the desktop's
@@ -32,25 +31,11 @@ class FollowActivity : Activity() {
     data class Link(val name: String, val handle: String, val url: String)
 
     companion object {
+        // The only official project destination; no inherited creator accounts.
         val CODESHARE = listOf(
-            Link("Instagram", "@codeshareme", "https://instagram.com/codeshareme"),
-            Link("X", "@codeshareme", "https://x.com/codeshareme"),
-            Link("Discord", "Codeshare", "https://discord.gg/BhdgVfsFVC"),
-            Link("LinkedIn", "codeshareme", "https://www.linkedin.com/company/codeshareme"),
-            Link("Facebook", "codeshareme", "https://www.facebook.com/codeshareme"),
-            Link("GitHub", "codeshareme", "https://github.com/codeshareme"),
-            Link("codeshare.me", "codeshare.me", "https://codeshare.me"),
+            Link("GitHub", "Matin9950/MatDPI", "https://github.com/Matin9950/MatDPI"),
         )
-        val DEVELOPER = listOf(
-            Link("Instagram", "@umutxyp", "https://instagram.com/umutxyp"),
-            Link("YouTube", "@umutxyp", "https://youtube.com/@umutxyp"),
-            Link("TikTok", "@umutxyp", "https://tiktok.com/@umutxyp"),
-            Link("X", "@devbayraktar", "https://x.com/devbayraktar"),
-            Link("Telegram", "@umutxyp", "https://t.me/umutxyp"),
-            Link("GitHub", "umutxyp", "https://github.com/umutxyp"),
-            Link("LinkedIn", "umutxyp", "https://linkedin.com/in/umutxyp"),
-            Link("Facebook", "umutxyp", "https://facebook.com/umutxyp"),
-        )
+        val DEVELOPER = emptyList<Link>()
     }
 
     private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics).toInt()
@@ -83,8 +68,6 @@ class FollowActivity : Activity() {
         root.addView(Chrome.pageTitle(this, R.string.followTitle))
         root.addView(label(13f, R.color.text_dim).apply { setText(R.string.followDesc); setPadding(0, dp(4f), 0, dp(8f)) })
         if (tv) root.addView(label(13f, R.color.text_dim).apply { setText(R.string.followTv); setPadding(0, 0, 0, dp(8f)) })
-        // The developer's first: news, new versions and urgent notices go there.
-        group(root, getString(R.string.followDeveloper), DEVELOPER, tv)
         group(root, getString(R.string.followCodeshare), CODESHARE, tv)
         val scroll = ScrollView(this).apply {
             ownId()
