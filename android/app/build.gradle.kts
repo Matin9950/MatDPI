@@ -154,6 +154,29 @@ androidComponents {
     }
 }
 
+
+// Proton's official SDK is built with its pinned Gradle 8.14.3 wrapper in a
+// separate invocation. The app itself uses Gradle 9.7.1 / AGP 9.4.1, so the
+// upstream modules are consumed as AARs rather than included in this build.
+val protonAndroidDir = File(rootProject.projectDir, "../third_party/proton-protun/vpn-core-android").canonicalFile
+val protonCoreAar = File(protonAndroidDir, "vpn-core/build/outputs/aar/vpn-core-release.aar")
+val protonRustAar = File(protonAndroidDir, "vpn-core-rust/build/outputs/aar/vpn-core-rust-release.aar")
+val buildProtonAars = tasks.register<Exec>("buildProtonAars") {
+    workingDir = protonAndroidDir
+    outputs.files(protonCoreAar, protonRustAar)
+    outputs.upToDateWhen { protonCoreAar.isFile && protonRustAar.isFile }
+    if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+        commandLine("cmd", "/c", "gradlew.bat", "--no-daemon", "-PprotunCoreVersionName=0.1.0",
+            ":vpn-core-rust:assembleRelease", ":vpn-core:assembleRelease")
+    } else {
+        commandLine("bash", "gradlew", "--no-daemon", "-PprotunCoreVersionName=0.1.0",
+            ":vpn-core-rust:assembleRelease", ":vpn-core:assembleRelease")
+    }
+}
+tasks.configureEach {
+    if (name == "preBuild") dependsOn(buildProtonAars)
+}
+
 dependencies {
     // Google Play's in-app updates (Play Core SDK Terms of Service, not open
     // source): the bundle for Play only. Not app-update-ktx, which brings
@@ -164,6 +187,11 @@ dependencies {
     // vitals page in November 2026): the newest stable one for the bundle,
     // so a release sent after the store's review is not flagged again.
     if (playBuild) implementation("androidx.fragment:fragment:1.9.1")
+    implementation(files(protonCoreAar, protonRustAar))
+    implementation("androidx.core:core:1.17.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("net.java.dev.jna:jna:5.16.0@aar")
     testImplementation("junit:junit:4.13.2")
     // org.json for the unit tests (RemoteConfigTest): the JVM's android.jar
     // carries only stubs of it.
