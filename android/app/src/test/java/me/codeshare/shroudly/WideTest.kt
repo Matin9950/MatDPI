@@ -37,12 +37,11 @@ class WideTest {
         Conns.Row(host, 0, 1, 0, down, route, blocked, 0, 0)
 
     @Test fun theListShowsWhatWasOpened() {
-        val rows = listOf(row("discord.com", "technique"), row("wikipedia.org", "direct"), row("x.com", "tor"),
+        val rows = listOf(row("discord.com", "technique"), row("wikipedia.org", "direct"), row("x.com", "direct"),
             row("ads.example", "direct", blocked = true), row("dns.google", "direct"), row("never.example", "direct", down = 0))
         fun hosts(filter: String, query: String = "") = SitesPanel.pick(rows, filter, query) { it == "dns.google" }.map { it.host }
         assertEquals(listOf("discord.com", "wikipedia.org", "x.com"), hosts("all"))
-        assertEquals(listOf("discord.com", "x.com"), hosts("bypassed"))
-        assertEquals(listOf("x.com"), hosts("tor"))
+        assertEquals(listOf("discord.com"), hosts("bypassed"))
         assertEquals(listOf("wikipedia.org"), hosts("all", "wiki"))
     }
 
