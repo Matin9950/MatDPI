@@ -22,7 +22,6 @@ import android.widget.TextView
 /*
  * The list of this device's apps to check some of: which ones skip Shroudly
  * or are the only ones in it (Settings, Apps), and which ones always go
- * through Tor (tor(), from Settings and from the Connections page).
  */
 object AppPicker {
     class App(val pkg: String, val label: String, val icon: Drawable?)
@@ -131,34 +130,4 @@ object AppPicker {
         fun refresh() = adapter.notifyDataSetChanged()
     }
 
-    /* "Apps always through Tor": any app of this device. The ones picked
-     * already come first. */
-    fun tor(a: Activity, done: () -> Unit) = load(a) { all ->
-        val picked = Conns.torPackages(a).toMutableSet()
-        val head = TextView(a).apply {
-            text = torText(a)
-            setTextColor(a.getColor(R.color.text_dim))
-            textSize = 13f
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        }
-        val first = picked.toSet()
-        val picker = Picker(a, all.sortedBy { it.pkg !in first }, head) { picked }
-        AlertDialog.Builder(a)
-            .setTitle(R.string.connsTorApps)
-            .setView(picker.view)
-            .setPositiveButton(android.R.string.ok) { _, _ -> Conns.setTorPackages(a, picked); done() }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    fun torText(ctx: Context): String = ctx.getString(R.string.connsTorAppsDesc) + " " + ctx.getString(R.string.torAnyAppNote)
-
-    /* The names picked, a few of them; none: what it is for. */
-    fun torSummary(ctx: Context): String {
-        val names = Conns.torPackages(ctx).mapNotNull { pkg ->
-            try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: PackageManager.NameNotFoundException) { null }
-        }.sortedBy { it.lowercase() }
-        if (names.isEmpty()) return ctx.getString(R.string.torAnyAppNone)
-        return names.take(3).joinToString(", ") + if (names.size > 3) " +${names.size - 3}" else ""
-    }
 }
