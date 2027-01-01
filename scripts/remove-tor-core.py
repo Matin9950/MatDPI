@@ -308,14 +308,13 @@ proxy_chunk = replace_once(
 )
 s = s[:proxy_start] + proxy_chunk + s[proxy_end:]
 s = replace_once(s, "  /* Tor through bridges takes longer to reach a site than a server of the", "  /* The configured upstream proxy has a bounded response time. */\\n  /* Tor through bridges takes longer to reach a site than a server of the", "temporary proxy comment marker") if False else s
-s = replace_once(
+s = replace_between(
     s,
-    "  /* Tor through bridges takes longer to reach a site than a server of the\\n   * user's own (Russia: webtunnel or meek, a new circuit): 15 s cut it off,\\n   * every time, and nothing went through it. */\\n",
+    "  /* Tor through bridges takes longer to reach a site",
+    "  int wait_ms = 15000;",
     "  /* The configured upstream proxy has a bounded response time. */\\n",
     "proxy timeout documentation",
-)
-
-s = replace_once(s, "  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());\n", "", "fallback proxy health")
+)s = replace_once(s, "  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());\n", "", "fallback proxy health")
 s = re.sub(r"(?m)^\s*if \(greeted && age_ms\(now_ms\(\), t0\) \+ 2000 < \(uint64_t\)wait_ms\) t_proxy_gone = 1;\n", "", s, count=1)
 s = replace_once(
     s,
