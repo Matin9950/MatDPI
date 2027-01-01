@@ -162,15 +162,13 @@ val protonAndroidDir = File(rootProject.projectDir, "../third_party/proton-protu
 val protonCoreAar = File(protonAndroidDir, "vpn-core/build/outputs/aar/vpn-core-release.aar")
 val protonRustAar = File(protonAndroidDir, "vpn-core-rust/build/outputs/aar/vpn-core-rust-release.aar")
 val buildProtonAars = tasks.register<Exec>("buildProtonAars") {
-    workingDir = protonAndroidDir
+    workingDir = rootProject.projectDir
     outputs.files(protonCoreAar, protonRustAar)
     outputs.upToDateWhen { protonCoreAar.isFile && protonRustAar.isFile }
     if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
-        commandLine("cmd", "/c", "gradlew.bat", "--no-daemon", "-PprotunCoreVersionName=0.1.0",
-            ":vpn-core-rust:assembleRelease", ":vpn-core:assembleRelease")
+        commandLine("cmd", "/c", "scripts\\build-proton-sdk.bat")
     } else {
-        commandLine("bash", "gradlew", "--no-daemon", "-PprotunCoreVersionName=0.1.0",
-            ":vpn-core-rust:assembleRelease", ":vpn-core:assembleRelease")
+        commandLine("bash", "scripts/build-proton-sdk.sh")
     }
 }
 tasks.configureEach {

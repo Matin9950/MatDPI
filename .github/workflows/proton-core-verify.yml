@@ -53,10 +53,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "1829b00a27071ae3a3ad3f6c791add88c5c6eaec"
 
       - name: Build official Proton Rust and Android libraries
-        working-directory: third_party/proton-protun/vpn-core-android
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon -PprotunCoreVersionName=0.1.0 :vpn-core-rust:assembleRelease :vpn-core:assembleRelease
+          chmod +x android/scripts/build-proton-sdk.sh
+          bash android/scripts/build-proton-sdk.sh
 
       - name: Compile MatDPI Kotlin and run unit tests (no APK)
         working-directory: android

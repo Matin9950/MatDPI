@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PROTON_ROOT="$REPO_ROOT/third_party/proton-protun"
+LOCK_FILE="$PROTON_ROOT/Cargo.lock"
+BACKUP=""
+
+# This upstream revision has no Cargo.lock and its broad semver ranges now
+# resolve incompatible pvpnclient / BoringTun / OS-interface releases.
+# Resolve the versions that belong together, then restore any user lockfile.
+if [[ -f "$LOCK_FILE" ]]; then
+  BACKUP="$(mktemp)"
+  cp "$LOCK_FILE" "$BACKUP"
+fi
+cleanup() {
+  rm -f "$LOCK_FILE"
+  if [[ -n "$BACKUP" ]]; then
+    mv "$BACKUP" "$LOCK_FILE"
+  fi
+}
+trap cleanup EXIT
+
+cd "$PROTON_ROOT"
+cargo update
+cargo update -p pvpnclient --precise 1.5.1
+cargo update -p proton-boringtun --precise 3.0.0
+cargo update -p proton-os-interface --precise 0.2.7
+
+cd "$PROTON_ROOT/vpn-core-android"
+chmod +x gradlew
+./gradlew --no-daemon -PprotunCoreVersionName=0.1.0 :vpn-core-rust:assembleRelease :vpn-core:assembleRelease
