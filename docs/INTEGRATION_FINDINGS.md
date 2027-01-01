@@ -1,11 +1,9 @@
 # Integration findings
 
-Inspected against Shroudly `main` at
+Inspected against Shroudly `umutxyp/Shroudly` at
 `f1ea5579197ff7e25641c913223aac0697dd5bbf`.
 
-## Android packet path
-
-The Android service implements this general path:
+## Shroudly Android packet path
 
 ```
 other Android apps
@@ -16,68 +14,59 @@ other Android apps
   -> network
 ```
 
-Relevant upstream Android files:
+Relevant upstream files include `ShroudlyVpnService.kt`, `Engine.kt`,
+`EngineNative.kt`, `Tun2Socks.kt`, `TunnelConfig.kt`,
+`android/app/src/main/cpp/Android.mk` and `engine_jni.c`.
 
-- `android/app/src/main/java/me/codeshare/shroudly/ShroudlyVpnService.kt`
-- `android/app/src/main/java/me/codeshare/shroudly/Engine.kt`
-- `android/app/src/main/java/me/codeshare/shroudly/EngineNative.kt`
-- `android/app/src/main/java/me/codeshare/shroudly/Tun2Socks.kt`
-- `android/app/src/main/java/me/codeshare/shroudly/TunnelConfig.kt`
-- `android/app/src/main/cpp/Android.mk`
-- `android/app/src/main/cpp/engine_jni.c`
+## Root native engine is required
 
-## Root native engine is a required Android input
+Android `Android.mk` defines
+`SHROUDLY_CORE := ../../../../../core/src` and compiles this shared C engine
+into `libshroudlycore_jni.so`. The Android subtree is incomplete without the
+root `core/src` inputs, required headers, version metadata and separately
+pinned hev-socks5-tunnel fetch process.
 
-The Android `Android.mk` defines
-`SHROUDLY_CORE := ../../../../../core/src` and compiles the C source files
-from that shared root directory into `libshroudlycore_jni.so`. The Android
-subtree alone is therefore incomplete. The transfer must include the exact
-root `core/src` inputs, required headers, root metadata read by Gradle, and
-the separately pinned hev-socks5-tunnel source fetch process.
-
-At the inspected upstream revision, the Android tree contains 476 files and
-the root `core/src` directory contains the shared native engine inputs.
-The hev third-party source is fetched by `android/scripts/fetch-hev.js` at a
-pinned commit and verified by a recorded SHA-256. Do not copy only the Kotlin
-screens or just `app/src/main`.
-
-## Tor is coupled into the Android service and shared engine
+## Tor is coupled into Android and shared C
 
 Tor behavior exists in Android service state, engine arguments/events, app
 routing, connection lists, settings, diagnostics, translations, test classes,
 Snowflake/bridge assets and Gradle native-library packaging.
 
-It also exists in the root shared C engine: per-app routing in `appof.*`,
-per-host and IP-range routing in `conns.*`, and the generic fallback-proxy
-scheduler and route behavior in `engine.*`. The Tor fallback must be removed
-without deleting the separate user-configured own-server
-`upstream_kind` / `--upstream-file` path or the regular DPI-technique ladder.
-The `BLOCK` and `ONLY` policies and ordinary app attribution are also
-separate features that must be preserved.
+It also exists in shared C: per-app routing in `appof.*`, per-host and
+IP-range routing in `conns.*`, and the Tor-only fallback scheduler/route
+behavior in `engine.*`. Remove that fallback without deleting the user's
+separate `upstream_kind` / `--upstream-file` path or normal DPI ladder.
+Preserve `BLOCK`, `ONLY` and app attribution.
 
-The exact affected source inventory and safe removal order are recorded in
-[ANDROID_SOURCE_AUDIT.md](ANDROID_SOURCE_AUDIT.md).
+See [ANDROID_SOURCE_AUDIT.md](ANDROID_SOURCE_AUDIT.md) for affected files and
+the removal order.
 
-## Native/third-party build inputs
+## Proton: low-level shared-TUN integration is feasible
 
-The Android native build creates:
+The official Proton app's stock WireGuard and ProTun backends establish their
+own TUN through a `VpnService.Builder`. However, the public UniFFI-exported
+ProTun API in `ProtonVPN/protun` provides
+`Connection.unix_connect(config, tun_fd, ...)`; the source explicitly states
+that it takes ownership of the supplied descriptor. Its Android socket
+callback exists so the host `VpnService` can protect Proton's peer sockets.
 
-- `shroudlycore_jni`: the shared C engine plus JNI bridge.
-- `hev-socks5-tunnel`: a separately fetched third-party tun2socks library.
+This creates a credible integration route: MatDPI's one VPN service can
+establish the only TUN and supply its detached FD to ProTun. The stock
+`ProTunVpnService` should not be used as a second TUN owner in that design.
 
-The hev fetch script records a commit, submodule pins and a tree SHA-256.
-Keep those checks or deliberately replace them with an equally reproducible
-source acquisition process. A Tor-remnant audit should scan both Android
-sources and shared native core sources, plus packaged binary contents.
+There is an important limit: Shroudly's hev adapter and ProTun's Rust engine
+are competing consumers of raw IP packets. The same TUN FD must not be handed
+to both at once. The initial design therefore uses mutually exclusive DPI and
+Proton modes under the same MatDPI service. A combined DPI-plus-Proton
+transport has not been demonstrated.
 
-## Proton assessment
+ProTun also requires valid Proton peer information, account/session and
+X25519 key material, protected peer sockets, encrypted persistent cache,
+network-change events and clean FD teardown. The low-level engine is not an
+account/login or server-selection implementation by itself.
 
-The official Proton Android application is a full multi-module client with
-WireGuard and ProTun backends. Its WireGuard backend uses a Proton-owned
-`VpnService`; the ProTun backend uses ProtonVpnCore and Proton-specific
-session/configuration infrastructure. The inspected application-level source
-does not establish a supported local SOCKS or shared-TUN adapter for MatDPI.
-See [PROTON_FEASIBILITY.md](PROTON_FEASIBILITY.md).
+See [PROTON_FEASIBILITY.md](PROTON_FEASIBILITY.md) for exact revisions,
+API signatures and adapter requirements.
 
 ## Validation status
 
