@@ -117,8 +117,6 @@ open class MainActivity : Activity() {
     private lateinit var support: View
     private var supportDue = false
     // The card asking whether the user would like to help (HelpNudge).
-    private lateinit var helpCard: View
-    private var helpDue = false
     // What changed in this version, shown once after an update (WhatsNew).
     private lateinit var storeCard: View
     // The store card on screen (StoreCards.RATE), or null; what it goes by,
@@ -270,7 +268,6 @@ open class MainActivity : Activity() {
         noticeText = findViewById(R.id.noticeText)
         noticeOpen = findViewById(R.id.noticeOpen)
         support = findViewById(R.id.support)
-        helpCard = findViewById(R.id.helpCard)
         storeCard = findViewById(R.id.storeCard)
         // The rows' ripples stay inside the card's rounded corners.
         findViewById<View>(R.id.about).clipToOutline = true
@@ -294,8 +291,6 @@ open class MainActivity : Activity() {
         findViewById<View>(R.id.logsRowDivider).visibility = if (logsTab) View.GONE else View.VISIBLE
         findViewById<View>(R.id.reportLink).setOnClickListener { startActivity(Intent(this, ReportActivity::class.java)) }
         findViewById<View>(R.id.helpOthers).setOnClickListener { showHelpOthers() }
-        // Not where Tor itself is blocked: the user there needs the help.
-        if (HelpNudge.torBlockedHere(this)) for (id in intArrayOf(R.id.helpOthers, R.id.helpOthersDivider)) findViewById<View>(id).visibility = View.GONE
         // "Share Shroudly": the APK to another phone, where there is one file to pass on.
         val apk = ApkShare.available(this)
         findViewById<View>(R.id.shareApp).apply { visibility = if (apk) View.VISIBLE else View.GONE; setOnClickListener { ApkShare.share(this@MainActivity) } }
@@ -312,32 +307,6 @@ open class MainActivity : Activity() {
             notice.visibility = View.GONE
         }
         findViewById<View>(R.id.updateOpen).setOnClickListener { updateApk() }
-        // A site needs Tor (TorAsk, issue #77): yes starts it and is kept; no
-        // turns the last way out off (Settings turns it on again).
-        findViewById<View>(R.id.torAskYes).setOnClickListener {
-            TorAsk.clear(this)
-            // Asked again with the last way out off (TorAsk.askAgain): on,
-            // and the engine started again with it.
-            Protector.tell(this, ShroudlyVpnService.ACTION_SETTINGS, if (TorRoute.allow(this)) "torLastResort" else "torYes")
-            render()
-        }
-        findViewById<View>(R.id.torAskNo).setOnClickListener {
-            TorRoute.setEnabled(this, false)
-            TorAsk.rest(this)
-            TorAsk.clear(this)
-            Protector.tell(this, ShroudlyVpnService.ACTION_SETTINGS, "torLastResort")
-            render()
-        }
-        // The lite APK: a site stayed shut that the full APK's Tor could
-        // open (LiteOffer): the full APK installed over this one, or a rest.
-        findViewById<View>(R.id.liteOfferGet).setOnClickListener {
-            ApkUpdates.startFull(this)
-            render()
-        }
-        findViewById<View>(R.id.liteOfferLater).setOnClickListener {
-            LiteOffer.rest(this)
-            render()
-        }
         findViewById<View>(R.id.supportRow).setOnClickListener { openSupport() }
         findViewById<View>(R.id.followRow).setOnClickListener { startActivity(android.content.Intent(this, FollowActivity::class.java)) }
         findViewById<View>(R.id.supportOpen).setOnClickListener { openSupport() }
@@ -347,14 +316,8 @@ open class MainActivity : Activity() {
             support.visibility = View.GONE
         }
         findViewById<View>(R.id.helpLater).setOnClickListener {
-            HelpNudge.refused(this)
-            helpDue = false
-            helpCard.visibility = View.GONE
         }
         findViewById<View>(R.id.helpShow).setOnClickListener {
-            HelpNudge.accepted(this)
-            helpDue = false
-            helpCard.visibility = View.GONE
             showHelpOthers()
         }
         detailMore.setOnClickListener { showDetail() }
@@ -465,7 +428,6 @@ open class MainActivity : Activity() {
         findViewById<View>(R.id.supportRow).visibility = if (offered) View.VISIBLE else View.GONE
         findViewById<View>(R.id.supportDivider).visibility = if (offered) View.VISIBLE else View.GONE
         supportDue = try { Support.cardDue(this) } catch (_: Exception) { false }
-        helpDue = try { HelpNudge.due(this) } catch (_: Exception) { false }
         // The APK from GitHub links its releases and looks for a newer one
         // there; a copy Google Play updates links the source code instead and
         // asks GitHub nothing (InstallSource).
@@ -752,8 +714,7 @@ open class MainActivity : Activity() {
                 .setNegativeButton(android.R.string.cancel, null)
             // Orbot is Tor's: not offered in the lite APK, which has nothing
             // of Tor's (issue #75); Psiphon's Conduit stays.
-            if (BuildConfig.APK_VARIANT != "lite") b.setNeutralButton(R.string.helpOthersOrbot) { _, _ -> open(HelpOthers.orbotUrl()) }
-            b.show()
+                b.show()
         } catch (_: Exception) {}
     }
 
@@ -837,33 +798,6 @@ open class MainActivity : Activity() {
         // Proxy only on, and no network's proxy set to it: only apps with a
         // proxy setting of their own go through it, so not "Protected".
         val proxyIdle = on && Protection.proxyOnly && proxySet == false
-        // A site needs Tor and the user has not said yes yet (TorAsk, issue
-        // #77): the question stays here until it is answered.
-        val torAsk = if (on && Protection.ownServerDown == null) Protection.torAsk else null
-        findViewById<View>(R.id.torAskCard).visibility = if (torAsk != null) View.VISIBLE else View.GONE
-        if (torAsk != null) {
-            val h = torAsk.ifEmpty { "…" }
-            findViewById<TextView>(R.id.torAskTitle).text = text(R.string.torAskTitle, "host" to h)
-            findViewById<TextView>(R.id.torAskText).text = text(R.string.torAskCard, "host" to h)
-        }
-        // The lite APK's offer of the full one (LiteOffer), and how its
-        // download stands once asked for (ApkUpdates, this same version).
-        val lite = if (on && torAsk == null) Protection.liteOffer else null
-        findViewById<View>(R.id.liteOfferCard).visibility = if (lite != null) View.VISIBLE else View.GONE
-        if (lite != null) {
-            val v = BuildConfig.VERSION_NAME
-            val now = ApkUpdates.now?.takeIf { it.version == v }
-            findViewById<TextView>(R.id.liteOfferTitle).text = text(R.string.liteOfferTitle, "host" to lite)
-            findViewById<TextView>(R.id.liteOfferText).text = when (now?.stage) {
-                ApkUpdates.Stage.DOWNLOADING -> text(R.string.updDownloading, "version" to v, "percent" to now.percent)
-                ApkUpdates.Stage.WAITING -> text(R.string.updReady, "version" to v)
-                ApkUpdates.Stage.FAILED -> getString(now.failed)
-                null -> text(R.string.liteOfferCard, "host" to lite)
-            }
-            val busy = now?.stage == ApkUpdates.Stage.DOWNLOADING || now?.stage == ApkUpdates.Stage.WAITING
-            findViewById<View>(R.id.liteOfferGet).visibility = if (busy) View.GONE else View.VISIBLE
-        }
-
         val statusText = getString(
             when (st) {
                 Protection.State.ON -> if (proxyIdle) R.string.androidProxyOnlyRunning
@@ -890,7 +824,6 @@ open class MainActivity : Activity() {
         support.visibility = if (supportDue && on) View.VISIBLE else View.GONE
         // Only while protection works, and never beside another card.
         val working = on && !proxyIdle && Protection.troubleRes == 0 && Protection.ownServerDown == null && Protection.national == null
-        helpCard.visibility = if (helpDue && working && storeShown == null && listOf(notice, update, support).none { it.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
         showStoreCard(on && !proxyIdle && Protection.troubleRes == 0)
         if (update.visibility == View.VISIBLE && updateVersion != null && ApkUpdates.now != null) showApkUpdate()
         // The update nothing goes past: as it stands now, or just asked for.
@@ -990,16 +923,6 @@ open class MainActivity : Activity() {
                 android.os.SystemClock.elapsedRealtime() - Protection.startedAt < 120_000 -> {
                 detail.show(getString(R.string.reopenAppsHint))
                 detail.setTextColor(getColor(R.color.text_dim))
-            }
-            // The last way out (TorRoute) at work: connecting, carrying sites
-            // nothing else opened, or not getting through.
-            on && !proxyIdle && !Protection.proxyOnly && TorRoute.state != "off" -> {
-                detail.show(when (TorRoute.state) {
-                    "ready" -> getString(R.string.lastResortReady)
-                    "failed" -> getString(R.string.lastResortFailed)
-                    else -> text(R.string.lastResortStarting, "progress" to TorRoute.progress)
-                })
-                detail.setTextColor(getColor(if (TorRoute.state == "failed") R.color.warn else R.color.text_dim))
             }
             else -> {
                 detail.show(when {
@@ -1197,7 +1120,7 @@ open class MainActivity : Activity() {
     private fun overMap() {
         homeMap.over = listOfNotNull<View>(
             findViewById(R.id.statusCard), findViewById(R.id.homeCard), findViewById(R.id.homeChips), findViewById(R.id.notice), findViewById(R.id.update),
-            findViewById(R.id.support), findViewById(R.id.helpCard), findViewById(R.id.storeCard), findViewById(R.id.bottomHost),
+findViewById(R.id.storeCard), findViewById(R.id.bottomHost),
             homePlace, status, detail, toggle, strip, sites,
         )
     }
@@ -1348,8 +1271,7 @@ open class MainActivity : Activity() {
     }
 
     /* The quick switches under the cards, as the desktop's chips: ads and
-     * trackers (the copy from GitHub, AdBlock.offered) and the last way out
-     * (not in the lite APK, which has no Tor: TorRoute.bundled). */
+     * trackers (the copy from GitHub, AdBlock.offered). */
     private fun renderChips() {
         val box = findViewById<android.widget.LinearLayout>(R.id.homeChips)
         // On a tablet's rail (Rail) instead.
@@ -1397,7 +1319,7 @@ open class MainActivity : Activity() {
         storeAsked?.let { storeAsked = null; putStoreCard(it); return }
         if (StoreCards.promptedThisRun || !working) return
         if (SystemClock.uptimeMillis() - startedAt < STORE_CARD_AFTER_MS) return
-        if (listOf(notice, update, support, helpCard).any { it.visibility == View.VISIBLE }) return
+        if (listOf(notice, update, support).any { it.visibility == View.VISIBLE }) return
         val now = System.currentTimeMillis()
         val live = Stores.playHere(this, now, country)
         val rate = StoreCards.load(this, StoreCards.RATE, now)
