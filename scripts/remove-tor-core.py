@@ -440,13 +440,6 @@ s = remove_between(
     "engine report fallback/cut counters",
 )
 
-# Replace the fallback-only race comment with a neutral description.
-s = remove_between(
-    s,
-    "/* The same wait where the last way out (--fallback-file) is there and has",
-    "/* How many re-dialled connections all ladders together may hold open at once.",
-    "fallback race documentation",
-)
 
 # Remove public-only fallback retry comments and code while preserving the
 # normal DNS/alternate-address logic and final unreachable reporting.
