@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed Tor removal for the pinned Shroudly C engine.
+"""Fail-closed Tor removal for the pinned Shroudly C engine. (staging pass 2)
 
 This script edits source only. It never invokes Gradle, NDK, CMake, Make,
 or an APK task. Every transformation is bounded by upstream markers; an
