@@ -294,8 +294,7 @@ s = replace_between(
   engine_printf("{\\"type\\":\\"upstream\\",\\"ok\\":0,\\"why\\":\\"%s\\"}\\n", why);
 }
 
-/* SOCKS5's greeting on s,""",
-    "upstream-only proxy reporter",
+""",    "upstream-only proxy reporter",
 )
 # The old fallback-only thread-local state has now disappeared with its block.
 s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
@@ -401,6 +400,14 @@ s = remove_between(
     "  /* Counted toward the last way out only while the site works nowhere",
     "  char h[256];",
     "engine report fallback/cut counters",
+)
+
+# Replace the fallback-only race comment with a neutral description.
+s = remove_between(
+    s,
+    "/* The same wait where the last way out (--fallback-file) is there and has",
+    "/* How many re-dialled connections all ladders together may hold open at once.",
+    "fallback race documentation",
 )
 
 # Remove public-only fallback retry comments and code while preserving the
