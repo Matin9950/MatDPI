@@ -31,6 +31,17 @@ Both are constructed as implementations of Proton's internal app-level
 WireGuard, GoVPN library and Proton VPN Core artifacts. This makes extraction
 a dependency/lifecycle exercise, not a matter of adding one Maven dependency.
 
+The Proton WireGuard backend uses the fork
+`ProtonVPN/wireguard-android`, inspected at commit
+`26822ec4034fe69ed19490b346f69a28c17c0a77` on
+`release/1.0.20211029` (repository metadata: Apache-2.0). In that
+`GoBackend`, `setState(UP)` starts its `VpnService`, creates a
+`VpnService.Builder`, configures addresses/routes/DNS, calls
+`builder.establish()`, detaches the resulting TUN file descriptor, and passes
+it to the native `wgTurnOn(..., tunFd, ...)` entry point. The inspected
+backend API does not accept a pre-existing TUN file descriptor in place of
+creating its own.
+
 ## Relevance to MatDPI
 
 The inspected Proton application source exposes its own VPN backend lifecycle.
@@ -67,12 +78,13 @@ application-level source does not establish a safe drop-in adapter.
 2. Determine who creates and owns the Android TUN in ProTun mode, how
    `VpnService.Builder.establish()` is reached, and whether a supported
    packet-injection/forwarding API exists.
-3. Inspect the WireGuard GoBackend's TUN ownership and whether it can accept a
-   file descriptor or packet stream supplied by another service. Also inspect
-   ProtonVpnCore's implementation behind `ConnectionMode.NoLocalAgent` to
-   establish where its TUN is created and whether it has a documented
-   packet-injection/forwarding boundary. Do not fork or patch it on assumption
-   alone.
+3. The inspected WireGuard GoBackend does not accept an external TUN fd through
+   its public `setState` path. Any adaptation must deliberately change that
+   contract, prove ownership and shutdown behavior, and avoid establishing a
+   second Android VPN. Also inspect ProtonVpnCore's implementation behind
+   `ConnectionMode.NoLocalAgent` to establish where its TUN is created and
+   whether it has a documented packet-injection/forwarding boundary. Do not
+   fork or patch it on assumption alone.
 4. Identify whether Proton's authentication, certificates, server metadata,
    session and configuration APIs are intended for reuse by third-party
    clients, and what service/API terms apply in addition to the source license.
