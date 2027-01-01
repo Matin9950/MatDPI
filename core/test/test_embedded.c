@@ -221,7 +221,7 @@ int main(void) {
   close(ev_r);
   printf("  refused options: exit code 2, the reason on its stream: OK\n");
 
-    printf("  a phone's app picked for Tor: known by the tunnel's note: OK\n");
+    printf("  a phone app identified by the tunnel's note: OK\n");
   }
 
   signal(SIGTERM, before_term);

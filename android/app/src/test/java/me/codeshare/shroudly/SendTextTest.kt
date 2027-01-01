@@ -25,7 +25,7 @@ class SendTextTest {
      * and the oldest lines go first, not the newest. */
     @Test
     fun aReportThatIsTooLongKeepsWhatStandsAboveItsLog() {
-        val above = "Shroudly 2.7.20 (20720) for Android, APK\nAndroid 14\n${"Tor: off ".repeat(1500)}\nNow: x\n\nLog, last 6000 lines (with the names of sites Shroudly handled):"
+        val above = "Shroudly 2.7.20 (20720) for Android, APK\nAndroid 14\n${"Network: direct ".repeat(1500)}\nNow: x\n\nLog, last 6000 lines (with the names of sites Shroudly handled):"
         val lines = (1..6000).map { "line $it ${"x".repeat(90)}" }
         val cut = Diagnostics.toSend("$above\n${lines.joinToString("\n")}")
         assertTrue(cut.length <= Diagnostics.SEND_MAX + 100)
