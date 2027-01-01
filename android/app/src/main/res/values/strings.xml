@@ -189,7 +189,7 @@
     <string name="lastOpenedTitle">‏{host} باز شد</string>
     <string name="linkReleases">یادداشت‌های انتشار</string>
     <string name="linkSourceCode">کد منبع در GitHub</string>
-    <string name="linkWebsite">وب‌سایت Codeshare</string>
+    <string name="linkWebsite">مخزن MatVpn</string>
     <string name="logAll">همه</string>
     <string name="logEntries">موارد: {count}</string>
     <string name="logError">خطا</string>
@@ -206,7 +206,7 @@
     <string name="logsSearch">جستجو در گزارش‌ها</string>
     <string name="logsTries">‏{count} تلاش</string>
     <string name="logsWarnings">هشدارها</string>
-    <string name="madeBy">محصولی از Codeshare Technology Ltd</string>
+    <string name="madeBy">ساخته‌شده با تمرکز روی حریم خصوصی و اینترنت آزاد</string>
     <string name="mapAria">نقشه: شما در {country} هستید</string>
     <string name="mapAriaWorld">نقشهٔ جهان</string>
     <string name="modeAds">تبلیغات</string>
