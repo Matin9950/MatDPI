@@ -56,8 +56,12 @@ object ProtonWireGuardProfile {
         require(p["allowedips"]?.split(",")?.all { it.trim().matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")) } == true) { "Invalid AllowedIPs." }
         val endpoint = p["endpoint"] ?: error("Missing Endpoint.")
         require(endpoint.matches(Regex("(\\[[0-9a-fA-F:]+]|[A-Za-z0-9.-]+):[0-9]{1,5}"))) { "Invalid Endpoint." }
-        require(endpoint.substringAfterLast(':').toIntOrNull() in 1..65535) { "Invalid endpoint port." }
-        p["persistentkeepalive"]?.let { require(it.toIntOrNull() in 0..65535) { "Invalid PersistentKeepalive." } }
+        val endpointPort = endpoint.substringAfterLast(':').toIntOrNull() ?: error("Invalid endpoint port.")
+        require(endpointPort in 1..65535) { "Invalid endpoint port." }
+        p["persistentkeepalive"]?.let { value ->
+            val keepalive = value.toIntOrNull() ?: error("Invalid PersistentKeepalive.")
+            require(keepalive in 0..65535) { "Invalid PersistentKeepalive." }
+        }
         require(a.keys.all { it in setOf("privatekey", "address", "dns", "mtu", "listenport") }) { "Unsupported interface setting." }
         require(p.keys.all { it in setOf("publickey", "presharedkey", "allowedips", "endpoint", "persistentkeepalive") }) { "Unsupported peer setting." }
         return Summary(endpoint, address)

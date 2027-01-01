@@ -782,7 +782,7 @@ class SettingsActivity : Activity() {
             setOnClickListener { editProtonProfile() }
         }
         val divider = View(this).apply {
-            setBackgroundColor(getColor(R.color.divider))
+            setBackgroundColor(getColor(R.color.line))
             layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.density).toInt().coerceAtLeast(1))
         }
         val index = card.indexOfChild(anchor)
