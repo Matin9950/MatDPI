@@ -40,6 +40,18 @@ class ProtonWireGuardProfileTest {
         assertEquals(emptyList<String>(), parsed.dns)
     }
 
+    @Test fun rejectsTunnelAddressNotSupportedByPinnedProTun() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProtonWireGuardProfile.parse(config().replace("10.2.0.2/32", "10.2.0.3/32"))
+        }
+    }
+
+    @Test fun rejectsPresharedKeyNotSupportedBySdkApi() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProtonWireGuardProfile.parse(config(extraPeer = "PresharedKey = $key"))
+        }
+    }
+
     @Test fun rejectsBadKey() {
         assertThrows(IllegalStateException::class.java) {
             ProtonWireGuardProfile.parse(config().replace("PrivateKey = $key", "PrivateKey = invalid"))

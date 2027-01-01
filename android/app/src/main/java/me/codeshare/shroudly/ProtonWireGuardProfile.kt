@@ -97,6 +97,12 @@ object ProtonWireGuardProfile {
         val publicKey = key(p["publickey"], "PublicKey")
         val presharedKey = p["presharedkey"]?.let { key(it, "PresharedKey") }
         val addresses = prefixes(a["address"], "Address")
+        require(addresses.any { it.address.hostAddress == "10.2.0.2" && it.length == 32 }) {
+            "This ProTUN SDK revision requires tunnel address 10.2.0.2/32."
+        }
+        require(presharedKey == null) {
+            "This ProTUN SDK revision does not expose WireGuard PresharedKey support."
+        }
         val dns = a["dns"]?.split(",")?.map { it.trim() } ?: emptyList()
         require(dns.all { host ->
             host.matches(Regex("[0-9.]+")) || host.contains(':') && host.matches(Regex("[0-9a-fA-F:]+"))
