@@ -186,7 +186,9 @@ dependencies {
     // so a release sent after the store's review is not flagged again.
     if (playBuild) implementation("androidx.fragment:fragment:1.9.1")
     implementation(files(protonCoreAar, protonRustAar))
+    implementation("androidx.annotation:annotation:1.9.1")
     implementation("androidx.core:core:1.17.0")
+    implementation("androidx.core:core-ktx:1.17.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("net.java.dev.jna:jna:5.16.0@aar")
