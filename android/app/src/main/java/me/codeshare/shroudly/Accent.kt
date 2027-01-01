@@ -18,15 +18,7 @@ object Accent {
     data class Option(val id: String, val swatch: Int, val style: Int)
 
     val OPTIONS = listOf(
-        Option("sky", 0xFF5B93FF.toInt(), R.style.Accent_Sky),
-        Option("teal", 0xFF2DD4BF.toInt(), R.style.Accent_Teal),
-        Option("emerald", 0xFF34D399.toInt(), R.style.Accent_Emerald),
-        Option("lime", 0xFFA3E635.toInt(), R.style.Accent_Lime),
-        Option("amber", 0xFFFBBF24.toInt(), R.style.Accent_Amber),
-        Option("rose", 0xFFFB7185.toInt(), R.style.Accent_Rose),
-        Option("pink", 0xFFF472B6.toInt(), R.style.Accent_Pink),
-        Option("violet", 0xFFA78BFA.toInt(), R.style.Accent_Violet),
-        Option("indigo", 0xFF818CF8.toInt(), R.style.Accent_Indigo),
+        Option("matvpn", 0xFF9B91B8.toInt(), R.style.Accent_Violet),
     )
 
     private const val KEY_FOLLOW = "accentFollowsLogo"
