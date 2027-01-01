@@ -1,7 +1,6 @@
 # Proton shared-TUN adapter design
 
-This document records the source-level integration contract discovered in
-Proton's public ProTun core. It does not claim that a MatDPI adapter exists.
+This document records a possible future shared-TUN architecture discovered in Proton's public ProTUN core. It is not the architecture used by the current MatDPI integration.
 
 ## Pinned upstream evidence
 
@@ -84,6 +83,16 @@ transformations into ProTun's encrypted tunnel.
 
 ## Status
 
-This is a source-backed design only. No MatDPI source, Rust crate, AAR,
-service, account integration or adapter has been added or tested. No APK or
-Android build has been run.
+The current MatDPI branch takes a different, simpler path: it builds the
+official Android SDK as isolated AARs and uses the SDK's stock
+`ProTunVpnService` as a mutually exclusive VPN mode. MatDPI stops its own
+VPN or proxy service before starting Proton. The current adapter maps a
+manually imported WireGuard UDP profile to the official SDK's
+`InitialConfig`; it does not use the low-level shared-TUN API described
+above.
+
+This shared-TUN design remains a possible future optimization if MatDPI later
+needs a single VPNService owner. It is not implemented. The SDK build,
+Kotlin compilation and unit-test CI must pass before the current source
+integration is considered verified. No APK or device connection test has
+been performed.

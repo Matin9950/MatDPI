@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MatVpn supports Persian (Iran) only. -->
+<resources>
+    <string-array name="language_tags" translatable="false">
+        <item>fa-IR</item>
+    </string-array>
+    <string-array name="language_names" translatable="false">
+        <item>فارسی</item>
+    </string-array>
+</resources>

@@ -1,0 +1,70 @@
+name: MatVpn debug APK
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - 'android/**'
+      - 'third_party/proton-protun/**'
+      - '.gitmodules'
+      - '.github/workflows/matvpn-debug-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: matvpn-debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and package MatVpn APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned sources
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+
+      - name: Install Android NDK versions
+        run: |
+          sdkmanager "ndk;28.1.13356709" "ndk;28.2.13676358"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Build official Proton SDK
+        run: |
+          chmod +x android/scripts/build-proton-sdk.sh
+          bash android/scripts/build-proton-sdk.sh
+
+      - name: Verify native dependencies and build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          node scripts/fetch-hev.js
+          node scripts/fetch-hev.js --verify
+          ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Upload MatVpn APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MatVpn-debug-${{ github.sha }}
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

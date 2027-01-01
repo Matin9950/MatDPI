@@ -1,0 +1,27 @@
+name: Staging Tor-remnant audit
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - android/**
+      - core/**
+      - scripts/tor-remnants.sh
+      - .github/workflows/tor-staging-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: work/source-import-tor-cleanup
+      - name: Validate audit script syntax
+        run: bash -n scripts/tor-remnants.sh
+      - name: Enforce Tor-remnant audit
+        run: bash scripts/tor-remnants.sh android core
