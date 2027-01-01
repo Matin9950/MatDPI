@@ -71,6 +71,22 @@ updated["appof_c"] = s
 
 s = updated["appof_h"]
 s = re.sub(r"(?m)^int\s+appof_tor_add\(.*?;\nint\s+appof_tor_del\(.*?;\nvoid appof_tor_clear\(.*?;\nint\s+appof_tor_any\(.*?;\n/\* Moves with every change: what was found before it is asked again\. \*/\nunsigned appof_gen\(.*?;\n/\* 1 if f is a connection of a program picked\. \*/\nint\s+appof_tor\(.*?;\n", "", s, count=1, flags=re.S)
+s = remove_between(
+    s,
+    "/*\\n * Which program a connection came from,",
+    "#ifndef SHROUDLY_APPOF_H",
+    "appof.h obsolete feature documentation",
+)
+s = """/*\\n * Identifying the program that opened a connection. On desktop systems
+ * the engine consults the operating system's socket/process table. On phones
+ * the VPN tunnel supplies a compact note containing protocol, address family,
+ * ports and endpoint addresses; appof_set_lookup resolves the owning app.
+ *
+ * The identity is used by APPS reporting and by connection attribution. The
+ * tunnel note is not an authorization mechanism: it identifies the socket
+ * owner, while routing policy is handled independently.
+ */
+""" + s
 if "appof_tor" in s or "APP-TOR" in s:
     raise RuntimeError("appof.h: Tor API/protocol text remains")
 updated["appof_h"] = s
