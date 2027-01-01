@@ -1,24 +1,27 @@
-# MatDPI
+# MatVpn
 
-MatDPI is an Android network-circumvention client project focused on reliable DPI-resistant connectivity, a Persian-first polished interface, and a carefully integrated Proton VPN transport.
+MatVpn یک برنامهٔ اندرویدی برای اتصال پایدارتر و عبور از محدودیت‌های شبکه است. رابط برنامه فارسی و راست‌چین است و از یک زبان طراحی یکپارچه با Liquid Glass، رنگ‌های پاستلی تیره و روشن و تجربهٔ ساده و خلوت استفاده می‌کند.
 
-> **Development status:** repository bootstrap and architecture investigation. No working APK or Proton connection is claimed yet.
+## وضعیت پروژه
 
-## Project goals
+- برنامه برای Android و با Kotlin توسعه داده می‌شود.
+- رابط کاربری و متن‌های برنامه فقط فارسی ایران (fa-IR) هستند.
+- موتور اصلی شبکه و مسیر DPI در پوشهٔ `core/` نگه‌داری می‌شوند.
+- کد رسمی موتور ProTUN از مخزن [ProtonVPN/protun](https://github.com/ProtonVPN/protun) به‌صورت نسخهٔ پین‌شده در `third_party/proton-protun/` نگه‌داری می‌شود.
+- پروفایل WireGuard دستی قابل ذخیره‌سازی است؛ اتصال واقعی و همهٔ حالت‌های Proton تا زمان تکمیل و گذراندن تست دستگاه، آماده و تأییدشده محسوب نمی‌شوند.
+- APK در این مرحله ساخته نشده است.
 
-- Android-first Kotlin application, based on the Android implementation of [Shroudly](https://github.com/umutxyp/Shroudly), with upstream attribution and license notices preserved.
-- Remove Tor completely from the MatDPI product: code, binaries, assets, dependencies, settings, UI, routing and documentation.
-- Investigate and integrate supported Proton VPN open-source components from [ProtonVPN/android-app](https://github.com/ProtonVPN/android-app), subject to their GPL-3.0 licensing and dependency requirements.
-- Keep a single Android `VpnService` / TUN owner. Do not start a second independent VPN service alongside the DPI engine.
-- Deliver a Persian RTL-first, responsive interface with light and dark themes and a restrained glass-inspired visual system.
-- Prefer measurable reliability, clear connection state, privacy and maintainability over cosmetic claims.
+## اصول فنی
 
-## Important technical constraints
+- در هر لحظه فقط یک سرویس VPN اندروید باید مالک TUN باشد.
+- موتور DPI و موتور Proton نباید هم‌زمان برای گرفتن TUN مستقل اجرا شوند.
+- کلیدهای خصوصی و اطلاعات حساس اتصال نباید وارد گزارش‌ها یا لاگ‌ها شوند.
+- کدهای بالادستی و مجوزهای آن‌ها باید مطابق مجوز اصلی حفظ شوند.
 
-Android does not permit two independent VPN applications to own the same device VPN interface simultaneously. A Proton transport cannot simply be started as a second VPN beside the Shroudly service. The packet path and lifecycle must be designed as one coherent service, or use an explicitly supported proxy/tunnel integration that does not compete for the TUN.
+## تست و توسعه
 
-The official Proton Android application is GPL-3.0. Any reuse of its covered source code must comply with GPL-3.0, including corresponding-source and notice obligations. This repository will not copy Proton code until the exact components and their license implications have been reviewed.
+راهنمای تست دستگاه: [docs/PROTON_DEVICE_TEST_PLAN.md](docs/PROTON_DEVICE_TEST_PLAN.md)
 
-## Current status
+بررسی معماری Proton: [docs/PROTON_FEASIBILITY.md](docs/PROTON_FEASIBILITY.md)
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial engineering plan and known constraints.
+مخزن رسمی: [Matin9950/MatDPI](https://github.com/Matin9950/MatDPI)
