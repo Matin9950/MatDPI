@@ -251,7 +251,7 @@ s = remove_between(
 s = remove_between(
     s,
     "/* --fallback-file: the same line, for the last way out. */",
-    "/* --fake-net:",
+    "/* ── stand-in addresses (--fake-net)",
     "engine fallback configuration loader",
 )
 
