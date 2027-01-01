@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The desktop's surfaces and text (app/globals.css), light here and dark
-     in values-night (the system's look, or the one picked in Settings:
-     Look.kt); the blues are the logo's own (public/logo.png): its navy
-     shield, royal rim and the eye. -->
+<!-- MatVpn's calm pastel surfaces and accessible text palette. -->
 <resources>
     <color name="bg">#FFF3F0F6</color>
     <color name="surface">#FFFCFAFE</color>
@@ -14,7 +11,7 @@
     <color name="text_dim">#FF686477</color>
     <color name="text_faint">#FF858091</color>
 
-    <!-- The logo's blues. -->
+    <!-- Muted lavender brand tones. -->
     <color name="brand_navy">#FF252333</color>
     <color name="brand_shield">#FF39344A</color>
     <color name="brand_royal">#FF81769D</color>
@@ -47,13 +44,13 @@
     <color name="glass_edge">#EBFFFFFF</color>
     <color name="glass_edge_top">#FFFFFFFF</color>
     <!-- The map (WorldMap.kt), as the desktop's map colours (app/globals.css). -->
-    <color name="map_sea">#FFEEF2F8</color>
-    <color name="map_land">#FFD9E0EC</color>
-    <color name="map_lit">#FFB3C2DC</color>
-    <color name="map_border">#FFEEF2F8</color>
-    <color name="map_home_on">#FFB6E3CF</color>
-    <color name="map_home_warn">#FFF0D9B0</color>
-    <color name="map_home_off">#FFC5CFE0</color>
+    <color name="map_sea">#FFF3F0F6</color>
+    <color name="map_land">#FFE3DEEA</color>
+    <color name="map_lit">#FFC2B9D2</color>
+    <color name="map_border">#FFF3F0F6</color>
+    <color name="map_home_on">#FFB9D7CC</color>
+    <color name="map_home_warn">#FFE9D5B8</color>
+    <color name="map_home_off">#FFD6D0DD</color>
     <color name="ok_soft">#1A047857</color>
     <color name="warn_soft">#1AB45309</color>
 </resources>
