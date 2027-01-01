@@ -63,10 +63,9 @@ class SettingsTest {
         assertTrue(tap.contains("installed(a)"))
         assertTrue(tap.contains("if (!a.isFinishing && !a.isDestroyed) then(all)"))
         assertFalse(tap.contains("queryIntentActivities"))
-        // Both lists are that one: Settings' own, and the apps for Tor, which
-        // Settings and the Connections page open.
+        // Settings and Connections use the common installed-app picker only.
         assertTrue(settings.contains("AppPicker.load(this) { appsDialog(it) }") && settings.contains("AppPicker.Picker(this, all, head) { chosen() }"))
-        assertTrue(settings.contains("AppPicker.tor(this) { showExcluded() }") && connections.contains("AppPicker.tor(this@ConnectionsActivity) { render() }"))
+        assertFalse(settings.contains("AppPicker.tor") || connections.contains("AppPicker.tor"))
     }
 
     /* The swatches: in rows (none hidden off screen), each said as which of
