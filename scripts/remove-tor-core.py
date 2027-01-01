@@ -357,6 +357,14 @@ s = remove_between(
     "fallback race documentation",
 )
 
+s = replace_between(
+    s,
+    "  /* It spoke SOCKS, then gave no answer to the site in time (or broke off):",
+    "  proxy_report(x,",
+    "  /* The configured upstream did not respond within its timeout. */\\n",
+    "upstream timeout comment",
+)
+
 # Remove per-app Tor UDP handling; keep ordinary UDP and own-upstream QUIC policy.
 s = remove_between(
     s,
