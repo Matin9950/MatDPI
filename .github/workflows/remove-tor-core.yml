@@ -1,0 +1,39 @@
+name: Remove Tor from native engine
+
+on:
+  push:
+    branches:
+      - work/source-import-tor-cleanup
+    paths:
+      - scripts/remove-tor-core.py
+      - .github/workflows/remove-tor-core.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  source-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: work/source-import-tor-cleanup
+          persist-credentials: true
+      - name: Validate source-only cleanup script
+        run: python3 -m py_compile scripts/remove-tor-core.py
+      - name: Remove Tor-only C engine paths
+        run: python3 scripts/remove-tor-core.py
+      - name: Check patch whitespace
+        run: git diff --check
+      - name: Commit native source cleanup
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core/src/appof.h core/src/appof.c core/src/conns.h core/src/conns.c core/src/engine.h core/src/engine.c core/src/main.c core/test/test_embedded.c
+          if git diff --cached --quiet; then
+            echo "Cleanup script produced no source changes."
+            exit 1
+          fi
+          git commit -m "Remove Tor routing and fallback from native core"
+          git push origin HEAD:work/source-import-tor-cleanup
