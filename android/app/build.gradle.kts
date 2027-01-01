@@ -21,11 +21,12 @@ if (!File(hevDir, "Android.mk").isFile) {
 }
 
 val allAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-// Which APK this is (issue #75): "" the one for every phone, "arm64" only
-// for 64-bit ARM phones (most of them, a third of the size), "lite" for every
-// phone without Tor (the last way out), at the size Shroudly was before it.
-// Each looks for updates of its own kind (Versions.apkUrl).
+// Optional distribution variant: the full multi-ABI APK or the smaller
+// arm64-only APK. There is no separate transport-stripped/lite variant.
 val apkVariant = providers.gradleProperty("shroudly.variant").orNull ?: ""
+require(apkVariant.isEmpty() || apkVariant == "arm64") {
+    "Unsupported shroudly.variant '$apkVariant'; use the default or arm64."
+}
 val abis = if (apkVariant == "arm64") listOf("arm64-v8a") else allAbis
 
 // Two channels from one source, one package and one version code:

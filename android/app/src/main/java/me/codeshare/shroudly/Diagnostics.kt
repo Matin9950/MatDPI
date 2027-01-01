@@ -118,11 +118,7 @@ object Diagnostics {
         !enabled && workedDays > 0 && (laterAt == 0L || now - laterAt !in 0 until NOTICE_AGAIN_MS)
 
     /* Which APK this is (build.gradle.kts, shroudly.variant). */
-    fun apkKind(variant: String): String = when (variant) {
-        "" -> "full"
-        "lite" -> "lite"
-        else -> variant
-    }
+    fun apkKind(variant: String): String = if (variant.isEmpty()) "full" else variant
 
     /* What the clipboard and another app are handed at once. Mail apps cut
      * what is pasted at 65,536 letters, as WhatsApp does: a log sent to us in
