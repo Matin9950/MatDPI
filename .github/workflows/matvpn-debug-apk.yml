@@ -57,6 +57,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
+          node scripts/fetch-hev.js
           node scripts/fetch-hev.js --verify
           ./gradlew --no-daemon :app:assembleDebug
 
