@@ -1,17 +1,9 @@
-import groovy.json.JsonSlurper
-
 plugins {
     id("com.android.application")
 }
 
-// One version for every platform: the one in the repository's package.json.
-// Read through providers.fileContents, so the configuration cache sees a
-// changed version.
-val packageJson = providers.fileContents(rootProject.layout.projectDirectory.file("../package.json")).asText.get()
-@Suppress("UNCHECKED_CAST")
-val appVersion = (JsonSlurper().parseText(packageJson) as Map<String, Any>)["version"] as String
-val versionParts = appVersion.split(".").map { part -> part.takeWhile { it.isDigit() }.toInt() }
-require(versionParts.size == 3 && versionParts[1] < 100 && versionParts[2] < 100) { "unexpected version $appVersion" }
+// MatVpn Android version. Keep versionCode in sync with this value.
+val appVersion = "2.7.24"
 
 // hev-socks5-tunnel, fetched and checked by scripts/fetch-hev.js; checked
 // again before every build (verifyHev below).
