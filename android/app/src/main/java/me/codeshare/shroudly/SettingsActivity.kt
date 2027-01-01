@@ -84,119 +84,6 @@ class SettingsActivity : Activity() {
     private fun ifOpen(section: Int, text: CharSequence): CharSequence? = if (section in open) text else null
 
     // A sideways swipe goes to the tab beside it (Chrome.Swipe).
-    /* "Your own bridges" (issue #133), under the last way out while it is
-     * on: Tor tries them first (TorRoute). Made here, not in the layout
-     * (lint's 80-view limit), and moved with the switch into its card. */
-    private val ownBridgesRow by lazy {
-        TextView(this, null, 0, R.style.AboutRowText).apply {
-            ownId()
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.row_link, 0, 0, 0)
-            setOnClickListener { editOwnBridges() }
-        }
-    }
-    private fun showOwnBridges() {
-        val n = TorRoute.ownBridges(this).size
-        ownBridgesRow.text = if (n > 0) "${getString(R.string.torOwnBridges)} ($n)" else getString(R.string.torOwnBridges)
-        ownBridgesRow.visibility = if (BuildConfig.APK_VARIANT != "lite" && TorRoute.enabled(this) && AppSettings.ownServer(this) == null) View.VISIBLE else View.GONE
-        showBridgeStore()
-    }
-
-    /* The bridge store (BridgeStore), under one's own bridges: each kind's
-     * count and when it was renewed; a tap shows them with Update. */
-    private val bridgeStoreRow by lazy {
-        TextView(this, null, 0, R.style.AboutRowText).apply {
-            ownId()
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.row_link, 0, 0, 0)
-            setOnClickListener { bridgeStoreDialog() }
-        }
-    }
-    private fun bridgeStoreLine(i: BridgeStore.Info): String = when {
-        i.updating -> getString(R.string.torBridgeStoreUpdating)
-        i.failed -> getString(R.string.torBridgeStoreFailed)
-        i.at > 0 -> text(R.string.torBridgeStoreUpdated, "time" to android.text.format.DateUtils.getRelativeTimeSpanString(i.at, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString())
-        else -> getString(R.string.torBridgeStoreNever)
-    }
-    private fun bridgeStoreCounts(i: BridgeStore.Info): String {
-        val n = java.text.NumberFormat.getIntegerInstance()
-        return listOf("obfs4", "webtunnel", "vanilla", "snowflake", "meek").filter { (i.counts[it] ?: 0) > 0 }.joinToString(" · ") { "${n.format(i.counts[it])} $it" }
-    }
-    private fun showBridgeStore() {
-        val i = BridgeStore.info(this)
-        val counts = bridgeStoreCounts(i)
-        bridgeStoreRow.text = titled(getString(R.string.torBridgeStore), if (counts.isEmpty()) bridgeStoreLine(i) else "$counts\n${bridgeStoreLine(i)}")
-        bridgeStoreRow.visibility = ownBridgesRow.visibility
-    }
-    private fun bridgeStoreDialog() {
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val body = TextView(this).apply {
-            setTextColor(getColor(R.color.text_dim))
-            textSize = 14f
-            setPadding(pad, pad / 2, pad, 0)
-        }
-        fun fill() {
-            val i = BridgeStore.info(this)
-            val counts = bridgeStoreCounts(i)
-            body.text = listOf(getString(R.string.torBridgeStoreDesc), counts, bridgeStoreLine(i), bridgeScanLine(BridgeScan.info(this))).filter { it.isNotEmpty() }.joinToString("\n\n")
-        }
-        fill()
-        val d = AlertDialog.Builder(this)
-            .setTitle(R.string.torBridgeStore)
-            .setView(ScrollView(this).apply { addView(body) })
-            .setPositiveButton(R.string.torBridgeStoreUpdate, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setNeutralButton(R.string.torBridgeScan, null)
-            .show()
-        val scan = d.getButton(AlertDialog.BUTTON_NEUTRAL)
-        val update = d.getButton(AlertDialog.BUTTON_POSITIVE)
-        update.setOnClickListener {
-            update.isEnabled = false
-            update.text = getString(R.string.torBridgeStoreUpdating)
-            Thread({
-                try { BridgeStore.update(applicationContext, true) } catch (_: Exception) {}
-                runOnUiThread {
-                    if (isFinishing) return@runOnUiThread
-                    update.isEnabled = true
-                    update.text = getString(R.string.torBridgeStoreUpdate)
-                    fill()
-                    showBridgeStore()
-                }
-            }, "bridge-store").apply { isDaemon = true }.start()
-        }
-        // The scan (BridgeScan) goes on when this is closed; its count each second.
-        val tick = object : Runnable {
-            override fun run() {
-                if (isFinishing || isDestroyed || !d.isShowing) return
-                val on = BridgeScan.info(this@SettingsActivity).scanning
-                if (on || scan.tag == true) fill()
-                scan.tag = on
-                scan.text = getString(if (on) R.string.torBridgeScanStop else R.string.torBridgeScan)
-                body.postDelayed(this, 1000)
-            }
-        }
-        scan.setOnClickListener {
-            if (BridgeScan.info(this).scanning) { BridgeScan.stop(); return@setOnClickListener }
-            scan.text = getString(R.string.torBridgeScanStop)
-            scan.tag = true
-            Thread({
-                try {
-                    // Nothing fetched yet: the bridges first.
-                    if (BridgeStore.all(applicationContext).isEmpty()) BridgeStore.update(applicationContext, true)
-                    BridgeScan.scan(applicationContext, true)
-                } catch (_: Exception) {}
-            }, "bridge-scan").apply { isDaemon = true }.start()
-        }
-        tick.run()
-    }
-    private fun bridgeScanLine(i: BridgeScan.Info): String {
-        val n = java.text.NumberFormat.getIntegerInstance()
-        return when {
-            i.scanning -> text(R.string.torBridgeScanning, "done" to n.format(i.done), "total" to n.format(i.total))
-            i.tried == 0 -> ""
-            i.good > 0 -> text(R.string.torBridgeScanDone, "good" to n.format(i.good), "total" to n.format(i.tried))
-            else -> getString(R.string.torBridgeScanNone)
-        }
-    }
-
     private val swipe by lazy { Chrome.Swipe(this, { Chrome.Tab.SETTINGS }) { Chrome.go(this, it) } }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
@@ -280,7 +167,6 @@ class SettingsActivity : Activity() {
         redraw[R.id.networkTitle] = { showNetwork() }
 
         findViewById<TextView>(R.id.excludedApps).setOnClickListener { AppPicker.load(this) { appsDialog(it) } }
-        findViewById<TextView>(R.id.torApps).setOnClickListener { AppPicker.tor(this) { showExcluded() } }
 
         findViewById<Switch>(R.id.startAtBoot).apply {
             isChecked = AppSettings.startAtBoot(this@SettingsActivity)
@@ -382,36 +268,6 @@ class SettingsActivity : Activity() {
             isChecked = OnlineCount.enabled(this@SettingsActivity)
             setOnCheckedChangeListener { _, on -> OnlineCount.setEnabled(this@SettingsActivity, on) }
         }
-        // The lite APK has no Tor, and nothing of Tor's is offered there
-        // either: helping others is a Snowflake proxy for the Tor network
-        // (issue #75). Its divider and the Tor toggle's go with them.
-        val lite = BuildConfig.APK_VARIANT == "lite"
-        for (id in intArrayOf(R.id.snowflakeDivider, R.id.torDivider)) findViewById<View>(id).visibility = if (lite) View.GONE else View.VISIBLE
-        // Where Tor itself is blocked the user is among those who need the
-        // help: the Snowflake switch is not shown (HelpNudge.torBlockedHere).
-        val helpHidden = !Snowflake.offered() || HelpNudge.torBlockedHere(this)
-        findViewById<View>(R.id.snowflakeDivider).visibility = if (helpHidden) View.GONE else View.VISIBLE
-        // Inside Shroudly while on, charging, on Wi-Fi (Snowflake).
-        findViewById<Switch>(R.id.snowflake).apply {
-            visibility = if (helpHidden) View.GONE else View.VISIBLE
-            isChecked = Snowflake.enabled(this@SettingsActivity)
-            setOnCheckedChangeListener { _, on ->
-                Snowflake.setEnabled(this@SettingsActivity, on)
-                Protector.tell(this@SettingsActivity, ShroudlyVpnService.ACTION_SNOWFLAKE)
-            }
-        }
-        // The last way out (TorRoute): on unless turned off.
-        findViewById<Switch>(R.id.torLastResort).apply {
-            // The lite APK has no Tor (issue #75): nothing to turn on.
-            visibility = if (BuildConfig.APK_VARIANT == "lite") View.GONE else View.VISIBLE
-            isChecked = TorRoute.enabled(this@SettingsActivity)
-            setOnCheckedChangeListener { _, on ->
-                TorRoute.setEnabled(this@SettingsActivity, on)
-                if (!on) TorAsk.rest(this@SettingsActivity)
-                tell("torLastResort")
-                showOwnBridges()
-            }
-        }
         // Only in the copy from GitHub (AdBlock.offered).
         val adBlock = AdBlock.offered(this)
         val allowRow = findViewById<View>(R.id.adBlockAllow)
@@ -435,55 +291,6 @@ class SettingsActivity : Activity() {
             titled(getString(R.string.shareOnlineCount), ifOpen(R.id.appTitle, getString(R.string.shareOnlineCountDesc)))
         findViewById<Switch>(R.id.adBlock).text =
             titled(getString(R.string.adBlock), ifOpen(R.id.appTitle, getString(R.string.adBlockDesc)))
-        findViewById<Switch>(R.id.snowflake).text =
-            titled(getString(R.string.snowflakeDevice), ifOpen(R.id.appTitle, getString(R.string.snowflakeWhenAndroid)))
-        findViewById<Switch>(R.id.torLastResort).text =
-            titled(getString(R.string.lastResort), ifOpen(R.id.appTitle,
-                if (AppSettings.ownServer(this) != null) getString(R.string.lastResortOwnServer)
-                else getString(R.string.lastResortDesc) + " " + getString(R.string.lastResortAsks)))
-    }
-
-    /* The user's own bridges: one a line, cleaned on save (TorRoute
-     * parseOwnBridges); what was kept and left out is said. */
-    private fun editOwnBridges() {
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val field = EditText(this).apply {
-            setText(TorRoute.ownBridges(this@SettingsActivity).joinToString("\n"))
-            hint = "obfs4 1.2.3.4:443 FINGERPRINT cert=… iat-mode=0"
-            setHintTextColor(getColor(R.color.text_faint))
-            minLines = 4
-            textDirection = View.TEXT_DIRECTION_LTR
-            typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 13f
-        }
-        val hintText = TextView(this).apply {
-            text = getString(R.string.torOwnBridgesDesc)
-            setTextColor(getColor(R.color.text_dim))
-            textSize = 13f
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad / 2, pad, 0)
-            addView(hintText)
-            addView(field)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.torOwnBridges)
-            .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val (lines, dropped) = TorRoute.parseOwnBridges(field.text.toString())
-                prefs.edit().apply { if (lines.isEmpty()) remove("torOwnBridges") else putString("torOwnBridges", lines.joinToString("\n")) }.apply()
-                TorRoute.shared(this).ownChanged()
-                ShroudlyVpnService.log(if (lines.isEmpty()) "Tor: your own bridges removed" else "Tor: ${lines.size} bridges of your own, tried first")
-                val said = mutableListOf<String>()
-                if (lines.isNotEmpty()) said.add(text(R.string.torOwnBridgesSaved, "count" to lines.size))
-                if (dropped > 0) said.add(text(R.string.torOwnBridgesDropped, "count" to dropped))
-                if (said.isNotEmpty()) Toast.makeText(this, said.joinToString("\n"), Toast.LENGTH_LONG).show()
-                showOwnBridges()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     /* "Sites never to block": one domain per line, cleaned on save. */
@@ -884,11 +691,6 @@ class SettingsActivity : Activity() {
     /* The row says how many apps skip Shroudly, or (#60) how many are the
      * only ones that go through it; with none of those, that every app does. */
     private fun showExcluded() {
-        // The apps sent through Tor whole, right under them.
-        val tor = Conns.anyAppPossible(this)
-        findViewById<View>(R.id.torApps).visibility = if (tor) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.torAppsDivider).visibility = if (tor) View.VISIBLE else View.GONE
-        if (tor) findViewById<TextView>(R.id.torApps).text = titled(getString(R.string.connsTorApps), AppPicker.torSummary(this))
         val row = findViewById<TextView>(R.id.excludedApps)
         // Proxy only has no VPN to leave apps out of: each app's own proxy
         // setting decides. Shown, but not to be changed there.
@@ -1449,34 +1251,6 @@ class SettingsActivity : Activity() {
             if (title is TextView) { adv.removeView(title); sharing.addView(title) }
             adv.removeView(ownCard)
             sharing.addView(ownCard)
-        }
-        // Helping people in censored countries: out of the app's card.
-        val snow = findViewById<View>(R.id.snowflake)
-        (snow?.parent as? LinearLayout)?.let { card ->
-            card.removeView(snow)
-            // Its line stays where it was (the rest of this screen sets it),
-            // with no height: nothing above it there any more.
-            findViewById<View>(R.id.snowflakeDivider)?.let { d -> d.layoutParams = d.layoutParams.apply { height = 0 } }
-            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = getDrawable(R.drawable.card); setPadding(card.paddingLeft, card.paddingTop, card.paddingRight, card.paddingBottom) }
-            c.addView(snow)
-            sharing.addView(TextView(this, null, 0, R.style.SectionTitle).apply { setText(R.string.snowflake) },
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpx(24f); bottomMargin = dpx(8f) })
-            sharing.addView(c, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        }
-        // The last way out and ad blocking: the desktop's Connection tab,
-        // in a card of their own above "Advanced" (their lines kept, the
-        // first one with no height).
-        val tor = findViewById<View>(R.id.torLastResort)
-        (tor?.parent as? LinearLayout)?.let { card ->
-            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = getDrawable(R.drawable.card); setPadding(card.paddingLeft, card.paddingTop, card.paddingRight, card.paddingBottom) }
-            for (id in intArrayOf(R.id.torDivider, R.id.torLastResort, R.id.adBlockDivider, R.id.adBlock, R.id.adBlockAllow)) {
-                val v = findViewById<View>(id) ?: continue
-                (v.parent as? LinearLayout)?.removeView(v)
-                c.addView(v)
-                if (id == R.id.torLastResort) { (ownBridgesRow.parent as? LinearLayout)?.removeView(ownBridgesRow); c.addView(ownBridgesRow); (bridgeStoreRow.parent as? LinearLayout)?.removeView(bridgeStoreRow); c.addView(bridgeStoreRow); showOwnBridges() }
-            }
-            findViewById<View>(R.id.torDivider)?.let { d -> d.layoutParams = d.layoutParams.apply { height = 0 } }
-            connection.addView(c, 0, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dpx(20f) })
         }
         // Which sites Shroudly works on: all (as by default), or only the
         // listed ones, every other going out as it is (as the desktop's
