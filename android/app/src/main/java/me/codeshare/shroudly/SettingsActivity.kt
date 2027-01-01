@@ -864,7 +864,7 @@ class SettingsActivity : Activity() {
             typeface = Typeface.MONOSPACE
             textDirection = View.TEXT_DIRECTION_LTR
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            setText(ProtonWireGuardProfile.read(this@SettingsActivity).orEmpty())
+            setText(runCatching { ProtonWireGuardProfile.read(this@SettingsActivity) }.getOrNull().orEmpty())
             hint = "[Interface]\\nPrivateKey = …\\nAddress = …\\nDNS = …\\n\\n[Peer]\\nPublicKey = …\\nAllowedIPs = …\\nEndpoint = …"
         }
         val description = TextView(this).apply {
@@ -902,6 +902,7 @@ class SettingsActivity : Activity() {
                 AlertDialog.Builder(this).setMessage(R.string.protonProfileRemoveConfirm)
                     .setNegativeButton(android.R.string.cancel, null)
                     .setPositiveButton(R.string.protonProfileRemove) { _, _ ->
+                        ProtonVpnRuntime.disconnect(this)
                         ProtonWireGuardProfile.delete(this)
                         dialog.dismiss()
                         recreate()
