@@ -25,7 +25,11 @@ cd "$PROTON_ROOT"
 cargo update
 cargo update -p pvpnclient --precise 1.5.1
 cargo update -p proton-boringtun --precise 3.0.0
-cargo update -p proton-os-interface --precise 0.2.7
+cargo tree -i proton-os-interface@0.2.7
+if cargo tree -i proton-os-interface@0.3.11; then
+  cargo update -p proton-os-interface@0.3.11 --precise 0.2.7
+fi
+cargo tree -d
 
 cd "$PROTON_ROOT/vpn-core-android"
 chmod +x gradlew

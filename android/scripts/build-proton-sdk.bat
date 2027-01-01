@@ -18,7 +18,14 @@ cargo update -p pvpnclient --precise 1.5.1
 if errorlevel 1 goto :fail
 cargo update -p proton-boringtun --precise 3.0.0
 if errorlevel 1 goto :fail
-cargo update -p proton-os-interface --precise 0.2.7
+cargo tree -i proton-os-interface@0.2.7
+if errorlevel 1 goto :fail
+cargo tree -i proton-os-interface@0.3.11
+if not errorlevel 1 (
+  cargo update -p proton-os-interface@0.3.11 --precise 0.2.7
+  if errorlevel 1 goto :fail
+)
+cargo tree -d
 if errorlevel 1 goto :fail
 cd /d "%PROTON_ROOT%\vpn-core-android" || goto :fail
 call gradlew.bat --no-daemon -PprotunCoreVersionName=0.1.0 :vpn-core-rust:assembleRelease :vpn-core:assembleRelease
