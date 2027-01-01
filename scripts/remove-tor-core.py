@@ -275,12 +275,6 @@ s = replace_once(
     "proxy_ref r = { g_cfg.upstream_kind, g_cfg.upstream_host, g_cfg.upstream_port, g_cfg.upstream_user, g_cfg.upstream_pass };",
     "upstream proxy initializer",
 )
-s = remove_between(
-    s,
-    "/* When the last way out last carried a connection",
-    "static void proxy_report(",
-    "engine fallback health checks",
-)
 s = replace_between(
     s,
     "static void proxy_report(",
