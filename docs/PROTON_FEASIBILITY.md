@@ -153,12 +153,23 @@ corresponding-source obligations. The inspected Proton WireGuard fork declares
 Apache-2.0 separately. Do not assume one repository's top-level license
 covers every dependency.
 
-## MatDPI status
+## Current MatDPI implementation status (2027-01-01)
 
-The official ProTUN repository is pinned as the `third_party/proton-protun`
-Git submodule at the exact revision in this document. The shared-TUN route is
-**confirmed at source API level** through `Connection.unix_connect`, but the
-Rust/UniFFI build module is not yet integrated into MatDPI's Gradle graph.
-No adapter, account provisioning, or user-facing Proton mode has been
-implemented or executed. No Android build, APK build, emulator run, or device
-test has been performed.
+The repository now has a real source integration path, beyond a source-only pin:
+
+- The official ProTUN Android SDK is built as two AARs in its own Gradle 8.14.3 invocation and consumed by the MatDPI app. The MatDPI app's Gradle 9.7.1 / AGP 9.4.1 graph does not include the upstream Gradle project directly.
+- A build script creates a temporary Cargo.lock and pins a compatible Proton dependency family. This was necessary because the unpinned Proton registry ranges resolved incompatible `proton-os-interface` versions and produced Rust trait errors.
+- The app initializes `ProtonVpnCore` from its Application class, provides a notification factory and an AES-GCM Android Keystore cache cipher.
+- A manual WireGuard profile is parsed, encrypted at rest and mapped to `InitialConfig` / `ConnectionMode.NoLocalAgent`. The current adapter rejects unsupported PresharedKey profiles and requires the SDK's fixed `10.2.0.2/32` tunnel address.
+- Settings has VPN permission handling and Proton connect/disconnect controls.
+- Proton and Shroudly are exclusive VPN modes. The Shroudly VPN or proxy service is stopped before Proton starts; the stock ProTUN service owns the TUN. This is not a shared-TUN design.
+
+The following remain unverified or out of scope:
+
+- The Proton AAR build and MatDPI Kotlin/unit-test CI must pass before source/build integration is confirmed.
+- No APK is built, as requested.
+- No physical-device test has confirmed packet flow, DNS, IPv4/IPv6, reconnection, service revocation or disconnect cleanup.
+- No Proton account login, subscription validation, server discovery, automatic key refresh, Stealth or WireGuard TCP flow is implemented. The current path is manual WireGuard UDP profile import only.
+- GPL-3.0 distribution obligations still require review.
+
+Do not describe Proton as fully functional or production-ready until CI and device-level connection tests pass.

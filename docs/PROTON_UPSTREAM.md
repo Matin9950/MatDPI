@@ -1,59 +1,65 @@
-# Official ProtonVPN Android integration source
+# Official ProtonVPN Android integration
 
-## Upstream sources
+## Upstream source and licensing
 
-MatDPI now pins the official ProTUN repository as its engine source (rather than pinning the full consumer app):
+MatDPI uses the official Proton ProTUN repository as its engine source:
 
-- ProTUN: https://github.com/ProtonVPN/protun
-- Pinned upstream commit: `1829b00a27071ae3a3ad3f6c791add88c5c6eaec`
-- Submodule path: `third_party/proton-protun`
-- Submodule mapping: `.gitmodules`
+- Repository: https://github.com/ProtonVPN/protun
+- Pinned commit: `1829b00a27071ae3a3ad3f6c791add88c5c6eaec`
+- Submodule: `third_party/proton-protun`
+- Android SDK: `vpn-core-android/`
+- License: GPL-3.0. Preserve the upstream license and notices and review corresponding-source obligations before distributing a derived build.
 
-The full consumer app remains a reference for account/API integration and provisioning, not the embedded tunnel engine:
+The full consumer app, https://github.com/ProtonVPN/android-app, is not embedded. It remains a reference for Proton account authentication, server discovery and provisioning. The current MatDPI path uses a user-imported WireGuard profile, not Proton account login.
 
-- App source: https://github.com/ProtonVPN/android-app
+## Implemented MatDPI integration
 
-The primary engine source is:
+### SDK build boundary
 
-- ProTUN: https://github.com/ProtonVPN/protun
-- Reviewed upstream commit: `1829b00a27071ae3a3ad3f6c791add88c5c6eaec`
-- Android SDK module: `vpn-core-android/`
-- License: GPL-3.0 (read and preserve the exact upstream LICENSE and notices when vendoring or linking source).
+MatDPI uses AGP 9.4.1 / Gradle 9.7.1 while the pinned SDK uses AGP 8.13.2 / Gradle 8.14.3. The upstream modules are therefore built in a separate Gradle invocation and consumed as local AARs:
 
-The ProTUN repository contains the Android VPN core and Rust tunnel implementation. It is the relevant engine source; the full Android app remains useful as a reference for account/API integration and peer provisioning. Do not treat the full app submodule as an embeddable SDK.
+- `vpn-core-rust-release.aar`
+- `vpn-core-release.aar`
 
-## Integration requirements and current status
+The app Gradle graph invokes `android/scripts/build-proton-sdk.sh` (Linux/macOS) or `.bat` (Windows) before app preBuild when those AARs are missing. The script creates a temporary Cargo.lock and pins a compatible Proton Rust dependency set before building; it restores/removes the temporary lockfile afterward. The app itself does not include the upstream Gradle project and does not inherit its AGP/Kotlin plugin versions.
 
-A source pin is not a working VPN integration. The SDK core requires provisioned connection material, including a client private key and peer configuration (server address/ports and server public key). The SDK alone does not provide the complete consumer-app experience: Proton account authentication, subscription checks, server discovery, or profile provisioning must be implemented using the appropriate official app/API layer.
+The pinned source declares broad Cargo ranges and has no Cargo.lock. Unconstrained resolution produced incompatible `proton-os-interface` trait versions. The build script therefore resolves the Proton 1.5.x dependency family explicitly (pvpnclient 1.5.1, BoringTun 3.0.0, Muon 2.4.1 and a unified proton-os-interface 0.2.x). This compatibility pin must remain reproducible and is verified by CI.
 
-MatDPI currently has its own Android `VpnService` and TUN lifecycle. The stock ProTUN Android service also establishes its own TUN, so starting that service beside MatDPI is not valid. However, the pinned upstream exposes a lower-level Android/Unix UniFFI constructor: `Connection.unix_connect(config, tun_fd, state_change_callback, event_callback, socket_fd_available_callback, cache)`. It explicitly takes ownership of the supplied TUN file descriptor. This allows a future adapter to keep MatDPI as the sole `VpnService` and transfer its already-established TUN FD directly to ProTUN; the socket callback must call `VpnService.protect(socketFd)`. The upstream `ConnectionManager.kt` demonstrates the exact `detachFd()` ownership transfer, and `update_unix_tun` handles replacement descriptors.
+### Runtime and manual WireGuard profile
 
-This does not permit hev and ProTUN to consume the same TUN simultaneously. The two packet-processing engines must remain mutually exclusive: DPI mode gives the TUN to hev/Shroudly; Proton mode gives it to the ProTUN Rust connection. Switching requires a controlled stop and FD ownership handoff. Do not run the stock ProTUN service beside MatDPI and do not add a decorative/fake Proton toggle.
+- `ShroudlyApp` initializes `ProtonVpnCore` in Application.onCreate, as required by the SDK for system-restored VPN services.
+- The Proton persistent cache is encrypted with AES-GCM and Android Keystore.
+- A pasted WireGuard `.conf` profile is validated and stored encrypted with AES-GCM and Android Keystore.
+- `ProtonWireGuardAdapter` maps the imported profile into the official SDK's `InitialConfig`, using `ConnectionMode.NoLocalAgent`, a WireGuard UDP peer, AllowedIPs routes, DNS and MTU.
+- The pinned SDK assigns the tunnel address `10.2.0.2/32`; the adapter rejects profiles that do not contain this address. It also rejects PresharedKey because this SDK API does not expose it.
+- ProTUN adds its own DNS addresses; the adapter removes duplicate Proton DNS entries from the imported profile.
+- Settings contains Connect/Disconnect controls and requests Android VPN permission before connecting.
 
-Before enabling a user-facing Proton mode, implementation must:
-1. Pin and verify the official ProTUN source and its transitive Rust/Android dependencies.
-2. Resolve Gradle, Kotlin, AGP, NDK and Rust toolchain compatibility with this project.
-3. Implement secure account/config provisioning or an explicitly documented supported import flow; never invent peer credentials.
-4. Implement exclusive VPN lifecycle transitions, cancellation, error propagation and recovery.
-5. Preserve GPL-3.0 obligations and all upstream notices for any linked or modified GPL code.
-6. Add tests for lifecycle/state transitions and verify the resulting source/dependency graph.
+The supplied configuration is WireGuard, not Proton Stealth. This integration does not currently implement Proton account login, subscription checks, server discovery, automatic profile refresh, Stealth, or WireGuard TCP. It is a manual WireGuard import path.
 
-No Proton connection is claimed to work until these requirements are implemented and tested. No APK or Android build is produced as part of this source documentation update.
+### VPN ownership and engine switching
 
+Android permits one active VPNService/TUN per user. The stock ProTUN SDK service establishes its own TUN. MatDPI therefore does not start its own VPN service concurrently with ProTUN:
 
-## Build-system compatibility audit (2027-01-01)
+- Before Proton starts, MatDPI's Shroudly VPN service is stopped and its state is awaited.
+- If Shroudly is running in proxy-only mode, the proxy service is also stopped so its unprotected sockets cannot be captured by Proton and loop.
+- ProTUN then owns the active VPN interface.
+- If Android revokes Proton because the user starts another VPN, MatDPI clears the Proton auto-restore flag.
+- Disconnecting Proton releases its service; Shroudly can then be started separately.
 
-The upstream Android SDK build scripts were inspected at the pinned commit. They are not yet included in MatDPI's Gradle project. The upstream standalone build declares AGP 8.13.2, Kotlin 2.0.21, NDK 28.1.13356709, compile SDK 36 and min SDK 25. MatDPI's Android app currently declares AGP 9.4.1, Kotlin 2.4.20 and NDK 28.2. This is a material toolchain mismatch; simply adding project(":vpn-core") or importing the upstream settings file is not a safe integration.
+This is exclusive service switching, not a shared-TUN adapter. The lower-level `Connection.unix_connect` API remains a possible future architecture, but it is not used by the current implementation.
 
-The upstream SDK is a multi-project build (:vpn-core, :vpn-core-rust, and :sample-app) with its own coreLibs version catalog. Its Rust module builds the root ProTUN crate with Cargo and UniFFI and requires the Rust Android Gradle plugin plus Android NDK toolchains. The sample app is not required in the embedded product and should not be included in MatDPI's production project. Any future composite-build or embedded-module approach must preserve the upstream catalog isolation, resolve plugin versions without overriding MatDPI's root plugins, and build only the two required library modules.
+## Validation status
 
-Current integration boundary: the submodule is pinned and documented, but no Gradle project dependency, SDK initialization, credential provisioning, VPN-service arbitration, or functional Proton UI has been added. This is intentional: until the toolchain and account/provisioning path are resolved, a visible connect control would falsely imply a working service. The next implementation gate is a reproducible build of the two upstream library modules in an isolated compatibility setup, followed by a lifecycle adapter; it is not an APK build.
+CI checks source hygiene, Tor-remnant regressions, official ProTUN AAR compilation, MatDPI Kotlin compilation and unit tests. A successful CI run is required before claiming source/build integration is verified.
 
+No MatDPI APK is built. No emulator or physical-device connection test has been completed. Until a device test confirms packet flow, DNS, IPv4/IPv6 routing, reconnection, VPN revocation and teardown, the Proton mode must not be described as production-ready or guaranteed to connect.
 
-## Shared-TUN low-level API
+## Security and operational constraints
 
-The pinned ProTUN revision exposes `Connection.unix_connect` in `src/api/connection_unix.rs`, with an optional raw TUN FD and an `OnSocketFdAvailableCallback`. The constructor's documentation states that the connection takes ownership of the descriptor; the Rust stream wrapper uses `File::from_raw_fd`. This is the preferred integration seam for MatDPI because the existing MatDPI service can remain the only Android VPN service. It is not necessary to start Proton's stock `ProTunVpnService` if MatDPI directly integrates the generated UniFFI binding.
-
-The direct low-level path still needs the generated Kotlin UniFFI bindings from the matching pinned Rust source, an Android Rust build, a socket-protection callback, secure `PersistentCache`, state/event callbacks, connectivity handling, and correct disconnect/join semantics. The current Android wrapper build uses AGP 8.13.2 / Kotlin 2.0.21, while MatDPI's Android build uses AGP 9.4.1 / Kotlin 2.4.20 and Gradle 9.7.1. No source-compatible Gradle integration has yet been proven. Do not assume the stock wrapper can simply be included in the MatDPI build.
-
-The upstream API supports connection modes including a no-local-agent mode with an X25519 private key and peer records. That is transport material, not Proton account login or server discovery. Account/API provisioning remains an independent blocker and must be implemented only through a permitted official flow. Until both the binding/toolchain and provisioning path are complete, Proton is not a functional app mode.
+- Never log or commit WireGuard private keys, peer keys or Proton session material.
+- Rotate any private key that has been exposed outside the device.
+- The profile is encrypted at rest; the runtime cache uses a separate Keystore-backed cipher.
+- PresharedKey profiles are rejected rather than silently misconfigured.
+- Do not claim Stealth support for a WireGuard UDP profile.
+- GPL-3.0 compliance must be reviewed before distributing the linked Proton AARs or app.
