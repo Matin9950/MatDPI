@@ -209,6 +209,12 @@ s = remove_between(
     '    else if (!strcmp(line, "ONLY-CLEAR"))',
     "main Tor control branches",
 ) if '    else if (!strncmp(line, "TOR ", 4)) {' in s else s
+s = replace_once(
+    s,
+    '    else if (!strcmp(line, "ONLY-CLEAR")) conns_only_clear();',
+    '    else if (!strcmp(line, "APPS")) conns_apps_emit();\n    else if (!strncmp(line, "APP-SELF ", 9)) appof_self(atol(line + 9));\n    else if (!strcmp(line, "ONLY-CLEAR")) conns_only_clear();',
+    "restore non-Tor app commands",
+) if '    else if (!strcmp(line, "APPS")) conns_apps_emit();' not in s else s
 # Remove only now-orphaned explanatory comment if present.
 s = re.sub(r'(?m)^\s*/\* A program sent through Tor whole, or no longer \(appof\.h\)\. \*/\n', "", s)
 updated["main_c"] = s
@@ -227,6 +233,15 @@ s = remove_between(
     "/* ── names the last way out carries",
     "/* Something answered for the host. */",
     "engine fallback memory and cut counters",
+)
+
+# Remove the obsolete fallback configuration loader (the own-server
+# engine_load_upstream implementation remains in place).
+s = remove_between(
+    s,
+    "/* --fallback-file: the same line, for the last way out. */",
+    "/* --fake-net:",
+    "engine fallback configuration loader",
 )
 
 # Remove generic fallback proxy configuration/reporting while preserving the
@@ -314,6 +329,28 @@ s = remove_between(
     "/* ── the last way out (--fallback-file)",
     "/* ── plain http:// requests on one server connection",
     "engine fallback routing and miss-state implementation",
+)
+
+# Remove early per-app and per-domain Tor routing. The user's own upstream
+# path immediately above these branches is intentionally retained.
+s = remove_between(
+    s,
+    "  /* A program the user sends through Tor, all of it. */",
+    "  if (rq.blockpage) {",
+    "early Tor app/site routing",
+)
+s = replace_once(
+    s,
+    "      if (app_via_tor(client, &tr) == 0) goto done;\n",
+    "",
+    "blockpage Tor app routing",
+)
+# Remove the late retry through the removed last-resort proxy.
+s = remove_between(
+    s,
+    "    /* No address of it reachable at all (a site blocked by its addresses):",
+    "    if (up == SOCK_INVALID) {",
+    "late fallback retry after dial failure",
 )
 
 # Remove Tor-specific hooks from the normal ladder; keep the DPI ladder itself.
