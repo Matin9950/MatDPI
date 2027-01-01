@@ -456,7 +456,6 @@ s = re.sub(r'(?m)^\s*if \(.*?cuts_note\(.*?\);\n', "", s)
 s = replace_once(s, "  int site_short = 0;   /* a name whose site the last way out carries: the list quickly (fb_site_is) */\n", "", "site-short ladder state")
 s = replace_once(s, "  int no_address = 0;   /* its addresses stopped taking connections in the middle of the ladder */\n", "", "fallback no-address state")
 s = replace_once(s, "  int hand_over = 0;    /* the ladder gave up in a way that makes the name the last way out's */\n", "", "fallback hand-over state")
-s = replace_once(s, "  site_short = watch_tls && fallback_ok(rq.host) && fb_site_is(key) && fallback_alive();\n", "", "site-short decision")
 s = replace_once(s, "        if (site_short && a == 0 && !head && c == ATT_PLAIN) wait_ms = race_head;\n", "", "site-short first wait")
 s = replace_once(s, "          mid = ++in_batch < (site_short ? BURST_SITE : BURST_BATCH) && a + 1 < ncand;",
                  "          mid = ++in_batch < BURST_BATCH && a + 1 < ncand;", "site-short batch")
