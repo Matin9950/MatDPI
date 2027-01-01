@@ -471,9 +471,9 @@ leftovers = []
 for key in scan_keys:
     for pat in runtime_patterns:
         for match in re.finditer(pat, updated[key], flags=re.I):
-            line_no = updated[key].count("\\n", 0, match.start()) + 1
-            line_text = updated[key].splitlines()[line_no - 1].strip()
-            leftovers.append(f"{key}:{line_no}: {line_text}")
+            excerpt = updated[key][max(0, match.start() - 70):min(len(updated[key]), match.end() + 70)]
+            excerpt = " ".join(excerpt.split())
+            leftovers.append(f"{key}: {excerpt}")
 if leftovers:
     raise RuntimeError("Tor runtime references remain:\n" + "\n".join(leftovers))
 
