@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import me.proton.vpn.core.api.Dependencies
 import me.proton.vpn.core.api.ForegroundServiceNotificationFactory
@@ -95,25 +96,22 @@ object ProtonVpnRuntime {
 
     fun connect(context: Context, onError: (String) -> Unit = {}) {
         val app = context.applicationContext
-        val raw = try {
-            ProtonWireGuardProfile.read(app)
-        } catch (e: Exception) {
-            onError(e.message ?: app.getString(R.string.protonError))
-            return
-        }
-        if (raw.isNullOrBlank()) {
-            onError(app.getString(R.string.protonProfileAdd))
-            return
-        }
-        val config = try {
-            ProtonWireGuardProfile.parse(raw).toInitialConfig()
-        } catch (e: Exception) {
-            onError(e.message ?: "Invalid Proton WireGuard profile.")
-            return
-        }
-        val manager = initialize(app)
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(WANTED, true).apply()
         scope.launch {
+            // Profile decryption and endpoint DNS resolution may involve disk
+            // and network I/O; keep both off the main thread.
+            val config = try {
+                withContext(Dispatchers.IO) {
+                    val raw = ProtonWireGuardProfile.read(app)
+                        ?: throw IllegalStateException(app.getString(R.string.protonProfileAdd))
+                    require(raw.isNotBlank()) { app.getString(R.string.protonProfileAdd) }
+                    ProtonWireGuardProfile.parse(raw).toInitialConfig()
+                }
+            } catch (e: Exception) {
+                onError(e.message ?: app.getString(R.string.protonError))
+                return@launch
+            }
+            val manager = initialize(app)
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(WANTED, true).apply()
             try {
                 // Android permits one active VPN interface. Stop MatDPI's own
                 // service first and wait for its TUN to be released.
