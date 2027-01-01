@@ -59,48 +59,33 @@ def replace_between(text: str, start: str, end: str, replacement: str, label: st
 
 
 # appof: retain process/UID attribution and APPS reporting, remove only the
-# per-app Tor allowlist and its generation counter.
+# per-app Tor allowlist and its generation counter. Earlier commits may already
+# have completed this part; accept the clean state only after strict checks.
 s = updated["appof_c"]
-s = replace_once(
-    s,
-    "static atomic_int g_ready, g_npick;",
-    "static atomic_int g_ready;",
-    "appof pick counter",
-)
-s = remove_line(s, "static atomic_uint g_gen;", "appof generation counter")
-s = remove_line(s, "static char g_pick[APPOF_MAX][APPOF_KEY];", "appof picked-app table")
-s = remove_between(s, "static int picked(const char *key)", "void appof_set_lookup", "appof Tor selection API")
-s = remove_between(s, "int appof_tor(const app_flow *f)", "void appof_whose", "appof Tor flow test")
-s = s.replace("  atomic_store(&g_npick, 0);\n  atomic_fetch_add(&g_gen, 1);\n", "", 1)
-s = replace_once(
-    s,
-    'engine_printf("{\\"type\\":\\"app\\",\\"key\\":\\"%s\\",\\"name\\":\\"%s\\",\\"open\\":%d,\\"tor\\":%d}\\n", k, nm, g_seen[i].open, picked(g_seen[i].key) >= 0);',
-    'engine_printf("{\\"type\\":\\"app\\",\\"key\\":\\"%s\\",\\"name\\":\\"%s\\",\\"open\\":%d}\\n", k, nm, g_seen[i].open);',
-    "appof APPS JSON",
-)
+if "static atomic_int g_ready, g_npick;" in s:
+    s = replace_once(s, "static atomic_int g_ready, g_npick;", "static atomic_int g_ready;", "appof pick counter")
+    s = remove_line(s, "static atomic_uint g_gen;", "appof generation counter")
+    s = remove_line(s, "static char g_pick[APPOF_MAX][APPOF_KEY];", "appof picked-app table")
+    s = remove_between(s, "static int picked(const char *key)", "void appof_set_lookup", "appof Tor selection API")
+    s = remove_between(s, "int appof_tor(const app_flow *f)", "void appof_whose", "appof Tor flow test")
+    s = s.replace("  atomic_store(&g_npick, 0);\\n  atomic_fetch_add(&g_gen, 1);\\n", "", 1)
+    s = replace_once(
+        s,
+        'engine_printf("{\\\"type\\\":\\\"app\\\",\\\"key\\\":\\\"%s\\\",\\\"name\\\":\\\"%s\\\",\\\"open\\\":%d,\\\"tor\\\":%d}\\n", k, nm, g_seen[i].open, picked(g_seen[i].key) >= 0);',
+        'engine_printf("{\\\"type\\\":\\\"app\\\",\\\"key\\\":\\\"%s\\\",\\\"name\\\":\\\"%s\\\",\\\"open\\\":%d}\\n", k, nm, g_seen[i].open);',
+        "appof APPS JSON",
+    )
+elif re.search(r"\\b(?:appof_tor|g_npick|g_pick|g_gen|picked)\\b|\\\"tor\\\"\\s*:", s, re.I):
+    raise RuntimeError("appof.c: neither recognized pre-cleanup nor verified clean state")
 updated["appof_c"] = s
 
 s = updated["appof_h"]
-s = re.sub(r"(?m)^int\s+appof_tor_add\(.*?;\nint\s+appof_tor_del\(.*?;\nvoid appof_tor_clear\(.*?;\nint\s+appof_tor_any\(.*?;\n/\* Moves with every change: what was found before it is asked again\. \*/\nunsigned appof_gen\(.*?;\n/\* 1 if f is a connection of a program picked\. \*/\nint\s+appof_tor\(.*?;\n", "", s, count=1, flags=re.S)
-s = remove_between(
-    s,
-    "/*\n * Which program a connection came from,",
-    "#ifndef SHROUDLY_APPOF_H",
-    "appof.h obsolete feature documentation",
-)
-s = """/*
- * Identifying the program that opened a connection. On desktop systems
- * the engine consults the operating system's socket/process table. On phones
- * the VPN tunnel supplies a compact note containing protocol, address family,
- * ports and endpoint addresses; appof_set_lookup resolves the owning app.
- *
- * The identity is used by APPS reporting and by connection attribution. The
- * tunnel note is not an authorization mechanism: it identifies the socket
- * owner, while routing policy is handled independently.
- */
-""" + s
-if "appof_tor" in s or "APP-TOR" in s:
-    raise RuntimeError("appof.h: Tor API/protocol text remains")
+if "appof_tor_add" in s or "appof_tor(" in s:
+    s = re.sub(r"(?m)^int\\s+appof_tor_add\\(.*?;\\nint\\s+appof_tor_del\\(.*?;\\nvoid appof_tor_clear\\(.*?;\\nint\\s+appof_tor_any\\(.*?;\\n/\\* Moves with every change: what was found before it is asked again\\. \\*/\\nunsigned appof_gen\\(.*?;\\n/\\* 1 if f is a connection of a program picked\\. \\*/\\nint\\s+appof_tor\\(.*?;\\n", "", s, count=1, flags=re.S)
+    s = remove_between(s, "/*\\n * Which program a connection came from,", "#ifndef SHROUDLY_APPOF_H", "appof.h obsolete feature documentation")
+    s = "/*\\n * Identifying the program that opened a connection. On desktop systems\\n * the engine consults the operating system's socket/process table. On phones\\n * the VPN tunnel supplies a compact note containing protocol, address family,\\n * ports and endpoint addresses; appof_set_lookup resolves the owning app.\\n *\\n * The identity is used by APPS reporting and by connection attribution. The\\n * tunnel note is not an authorization mechanism: it identifies the socket\\n * owner, while routing policy is handled independently.\\n */\\n" + s
+elif re.search(r"appof_tor|APP-TOR", s, re.I):
+    raise RuntimeError("appof.h: unexpected Tor API remains")
 updated["appof_h"] = s
 
 # conns: preserve BLOCK, ONLY, app attribution, connection accounting and
