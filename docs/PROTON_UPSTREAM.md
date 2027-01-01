@@ -2,13 +2,18 @@
 
 ## Upstream sources
 
-MatDPI previously pinned the complete ProtonVPN Android application:
+MatDPI now pins the official ProTUN repository as its engine source (rather than pinning the full consumer app):
+
+- ProTUN: https://github.com/ProtonVPN/protun
+- Pinned upstream commit: `1829b00a27071ae3a3ad3f6c791add88c5c6eaec`
+- Submodule path: `third_party/proton-protun`
+- Submodule mapping: `.gitmodules`
+
+The full consumer app remains a reference for account/API integration and provisioning, not the embedded tunnel engine:
 
 - App source: https://github.com/ProtonVPN/android-app
-- Existing pin: `c27fe28ca9218b251dd3940a3cafaf58bc9b0ab8`
-- Existing submodule path: `third_party/protonvpn-android`
 
-For the embeddable Android tunnel engine, the primary upstream to evaluate and integrate is:
+The primary engine source is:
 
 - ProTUN: https://github.com/ProtonVPN/protun
 - Reviewed upstream commit: `1829b00a27071ae3a3ad3f6c791add88c5c6eaec`
