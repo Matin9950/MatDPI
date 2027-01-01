@@ -54,26 +54,18 @@ object Wide {
     }
 }
 
-/* The quick switches: the chips on a phone's Protection page, the rail's
- * last buttons on a tablet: ads and trackers (the copy from GitHub,
- * AdBlock.offered) and the last way out (not in the lite APK, which has no
- * Tor: TorRoute.bundled). */
+/* The quick switches: ads and trackers, when the feature is offered. */
 object QuickModes {
     data class Mode(val id: String, val label: Int, val icon: Int, val on: Boolean)
 
     fun list(ctx: Context): List<Mode> = listOfNotNull(
         if (AdBlock.offered(ctx)) Mode("ads", R.string.modeAds, R.drawable.ic_ads_off, AdBlock.enabled(ctx)) else null,
-        if (TorRoute.bundled(ctx)) Mode("tor", R.string.sitesTor, R.drawable.ic_globe, TorRoute.enabled(ctx)) else null,
     )
 
     fun flip(ctx: Activity, m: Mode) {
         if (m.id == "ads") {
             AdBlock.setEnabled(ctx, !m.on)
             Protector.tell(ctx, ShroudlyVpnService.ACTION_ADBLOCK)
-        } else {
-            TorRoute.setEnabled(ctx, !m.on)
-            if (m.on) TorAsk.rest(ctx)
-            Protector.tell(ctx, ShroudlyVpnService.ACTION_SETTINGS, "torLastResort")
         }
         ModeNotice.show(ctx, m.id, !m.on)
     }
@@ -239,8 +231,7 @@ class SitesPanel(private val a: Activity) : LinearLayout(a) {
 
     private fun showTabs() {
         tabs.removeAllViews()
-        val list = listOf("all" to R.string.sitesAll, "bypassed" to R.string.sitesBypassed) +
-            (if (TorRoute.bundled(a)) listOf("tor" to R.string.sitesTor) else emptyList())
+        val list = listOf("all" to R.string.sitesAll, "bypassed" to R.string.sitesBypassed)
         for ((id, label) in list) tabs.addView(TextView(a).apply {
             setText(label)
             textSize = 12.5f
@@ -328,7 +319,6 @@ class SitesPanel(private val a: Activity) : LinearLayout(a) {
         }
         row.addView(siteBadge(a, r.host, R.color.line), LayoutParams(dp(30f), dp(30f)))
         val (way, tone) = when (r.route) {
-            "tor" -> a.getString(R.string.routeTor) to a.getColor(R.color.warn)
             "server" -> a.getString(R.string.routeOwnServer) to Accent.color(a, R.attr.accentLight)
             "technique" -> (if (technique.isNotEmpty()) a.getString(R.string.routeTechniqueNamed).replace("{technique}", technique) else a.getString(R.string.routeTechnique)) to a.getColor(R.color.ok)
             "udp" -> "UDP" to a.getColor(R.color.text_faint)
@@ -349,11 +339,11 @@ class SitesPanel(private val a: Activity) : LinearLayout(a) {
     }
 
     companion object {
-        private val BYPASSED = setOf("technique", "server", "tor")
+        private val BYPASSED = setOf("technique", "server")
         /* What the list shows of the engine's (the desktop's sitesOf). */
         fun pick(rows: List<Conns.Row>, filter: String, query: String, system: (String) -> Boolean): List<Conns.Row> = rows.filter {
             !it.blocked && (it.down > 0 || it.active > 0) && !system(it.host) &&
-                (filter == "all" || (if (filter == "tor") it.route == "tor" else it.route in BYPASSED)) &&
+                (filter == "all" || it.route in BYPASSED) &&
                 (query.isEmpty() || query in it.host)
         }.take(60)
     }
