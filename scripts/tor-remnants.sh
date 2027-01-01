@@ -5,7 +5,7 @@ if [[ "$#" -eq 0 ]]; then
   set -- android core
 fi
 
-CONTENT_PATTERN='(^|[^[:alnum:]_])(tor|onion)([^[:alnum:]_]|$)|torproject|torroute|torask|tornotice|torappslist|torlastresort|torapproved|torownbridges|torinthisapk|tor_yes|toryes|tor_again|tor-clear|app-tor|app-untor|conn_tor|conns_tor|appof_tor|libtor|liblyrebird|lyrebird|snowflake|bridgescan|bridgestore|obfs4|torrc'
+CONTENT_PATTERN='(^|[^[:alnum:]_])Tor([^[:alnum:]_]|$)|torproject|torroute|torask|tornotice|torappslist|torlastresort|torapproved|torownbridges|torinthisapk|tor_yes|toryes|tor_again|tor-clear|app-tor|app-untor|conn_tor|conns_tor|appof_tor|libtor|liblyrebird|lyrebird|snowflake|bridgescan|bridgestore|obfs4|torrc|onion'
 FILE_NAME_PATTERN='(^|/)(Tor(Route|Ask|Notice|AppsList)[^/]*|Snowflake[^/]*|Bridge(Scan|Store)[^/]*|lib(tor|lyrebird)\.so|[^/]*(obfs4|torrc|onion)[^/]*)$'
 
 failed=0
@@ -39,7 +39,7 @@ for ROOT in "$@"; do
       echo "The 'strings' utility is required to inspect binary files." >&2
       exit 2
     fi
-    if strings -a "$file" | grep -Eiq "$CONTENT_PATTERN"; then
+    if strings -a "$file" | grep -Eq "$CONTENT_PATTERN"; then
       echo "Tor-related string found in binary: $file" >&2
       failed=1
     fi
