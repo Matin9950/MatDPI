@@ -99,8 +99,14 @@ object ProtonVpnRuntime {
             try {
                 // Android permits one active VPN interface. Stop MatDPI's own
                 // service first and wait for its TUN to be released.
-                if (!Protection.proxyOnly && Protection.state != Protection.State.OFF) {
-                    ShroudlyVpnService.stop(app, "switching to Proton VPN")
+                if (Protection.state != Protection.State.OFF) {
+                    if (Protection.proxyOnly) {
+                        // The proxy engine is not a VPN, but its unprotected
+                        // sockets would otherwise be captured by ProTUN and loop.
+                        ShroudlyProxyService.stop(app, "switching to Proton VPN")
+                    } else {
+                        ShroudlyVpnService.stop(app, "switching to Proton VPN")
+                    }
                     withTimeout(15_000) {
                         while (Protection.state != Protection.State.OFF) delay(50)
                     }
