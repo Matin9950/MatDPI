@@ -36,9 +36,14 @@ a dependency/lifecycle exercise, not a matter of adding one Maven dependency.
 The inspected Proton application source exposes its own VPN backend lifecycle.
 The WireGuard path explicitly owns a `VpnService` through
 `WireguardWrapperService`. The inspected app-level ProTun backend calls
-ProtonVpnCore's connection manager with Proton tunnel configuration; it does
-not expose a documented local SOCKS5 listener or an obvious public API that
-accepts packets from MatDPI's already-established TUN.
+ProtonVpnCore's connection manager with Proton tunnel configuration. Its
+`ConnectionParamsProTun` creates an `InitialConfig` containing an
+`InterfaceConfig` with allowed IP routes (normally full-tunnel routes
+`0.0.0.0/0` and `::/0`, subject to user split-tunnel settings), DNS and MTU,
+then selects `ConnectionMode.NoLocalAgent`. This is a VPN interface/tunnel
+configuration, not an exposed local SOCKS5 listener. The source inspected
+does not show a public API that accepts packets from MatDPI's already-
+established TUN.
 
 Therefore, the following are **not established**:
 
@@ -63,8 +68,11 @@ application-level source does not establish a safe drop-in adapter.
    `VpnService.Builder.establish()` is reached, and whether a supported
    packet-injection/forwarding API exists.
 3. Inspect the WireGuard GoBackend's TUN ownership and whether it can accept a
-   file descriptor or packet stream supplied by another service. Do not fork
-   or patch it on assumption alone.
+   file descriptor or packet stream supplied by another service. Also inspect
+   ProtonVpnCore's implementation behind `ConnectionMode.NoLocalAgent` to
+   establish where its TUN is created and whether it has a documented
+   packet-injection/forwarding boundary. Do not fork or patch it on assumption
+   alone.
 4. Identify whether Proton's authentication, certificates, server metadata,
    session and configuration APIs are intended for reuse by third-party
    clients, and what service/API terms apply in addition to the source license.
