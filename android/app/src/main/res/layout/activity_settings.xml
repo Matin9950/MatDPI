@@ -42,11 +42,13 @@
 
         <!-- The app's language: the phone's, or one chosen here (issue #38). -->
         <TextView
+            android:id="@+id/languageTitle"
             style="@style/SectionTitle"
             android:accessibilityHeading="true"
             android:text="@string/language" />
 
         <LinearLayout
+            android:id="@+id/languageSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/card"
@@ -78,6 +80,7 @@
         <!-- Appearance: the accent colour, as the desktop's; the swatches in
              rows that fit the screen (SettingsActivity.showAccents). -->
         <TextView
+            android:id="@+id/accentTitle"
             style="@style/SectionTitle"
             android:accessibilityHeading="true"
             android:text="@string/accentColour" />
