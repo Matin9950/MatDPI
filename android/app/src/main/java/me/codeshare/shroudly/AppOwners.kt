@@ -8,8 +8,8 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 
 /*
- * Which app a connection is, for "Apps always through Tor" (any app of this
- * device): the tunnel tells the engine each connection as the app has it
+ * Which app owns a connection: the tunnel tells the engine each connection
+ * as the app has it
  * (cpp/hev_note.c), and while an app is picked the engine asks here whose it
  * is. Android answers that to the running VPN alone, from Android 10
  * (ConnectivityManager.getConnectionOwnerUid). Asked only then, kept nowhere.

@@ -40,8 +40,8 @@ void conns_only_clear(void);
 void conns_only_mode(int on);
 
 /* Whose connection id is (appof.h), with the client's socket: a program sent
- * through Tor, or no longer, has the ones it has open ended, and its next
- * ones go the way it goes now. */
+ * selected or deselected, has its open connections ended, and its next
+ * ones follow the updated app policy. */
 void conns_from(int id, sock_t client, const app_flow *f);
 /* Ends the open connections of the program key; how many. */
 int  conns_app_end(const char *key);

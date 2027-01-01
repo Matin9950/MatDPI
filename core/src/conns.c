@@ -238,7 +238,7 @@ void conns_block_clear(void) {
   mutex_unlock(&g_mx);
 }
 
-/* ── lists of names the user keeps (TOR, ONLY) ───────────────────────────
+/* ── list of names the user keeps (ONLY) ─────────────────────────────────
  * As the blocked names: a name covers every name under it; the app gives
  * the lists again at every start. */
 static int list_has(char (*list)[256], int n, const char *host) {
@@ -277,7 +277,7 @@ static int list_del(char (*list)[256], int *n, const char *host) {
 }
 
 /* Open connections to the name end now, so the app's next ones take the
- * new way (through Tor, or back). */
+ * updated routing policy. */
 static int end_open(const char *host) {
   char h[256];
   lower(h, sizeof(h), host);
