@@ -27,7 +27,14 @@ fun ProtonWireGuardProfile.Parsed.toInitialConfig(): InitialConfig {
     return InitialConfig(
         interfaceConfig = InterfaceConfig(
             supportInTunnelIPv6 = supportsIpv6,
-            customDns = dns,
+            // ProTUN adds its own DNS addresses (10.2.0.1 and, for IPv6,
+            // 2a07:b944::2:1); don't add duplicates from a standard .conf.
+            customDns = dns.filterNot { server ->
+                runCatching {
+                    val ip = InetAddress.getByName(server)
+                    ip == InetAddress.getByName("10.2.0.1") || ip == InetAddress.getByName("2a07:b944::2:1")
+                }.getOrDefault(false)
+            },
             routes = peer.allowedIps.map { IpNetworkPrefix(it.address, it.length) },
             mtu = mtu ?: 1460,
         ),
