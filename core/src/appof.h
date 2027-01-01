@@ -1,35 +1,12 @@
 /*
- * Which program a connection came from, for "Apps always through Tor": the
- * user picks a program of this computer, or an app of this phone, and all of
- * it goes through the last way out, whatever names it asks for. (The apps in
- * electron/tor-apps.js are picked by their names instead, on every system.)
+ * Identifying the program that opened a connection. On desktop systems
+ * the engine consults the operating system's socket/process table. On phones
+ * the VPN tunnel supplies a compact note containing protocol, address family,
+ * ports and endpoint addresses; appof_set_lookup resolves the owning app.
  *
- * On a computer a program reaches the engine over loopback, through the
- * system proxy, and the system knows whose socket the other end is: the TCP
- * table on Windows, /proc on Linux, libproc on macOS. A program is known by
- * its file's own name (chrome.exe, firefox; on macOS the application it is
- * part of), which an update does not change.
- *
- * On a phone every connection comes from the tunnel, so the tunnel says
- * first whose it was, in a note before the SOCKS greeting (hev_note.c), and
- * the app asks Android for the owner (appof_set_lookup): the key is then the
- * app's user id. The desktop's proxy for programs that take one from their
- * environment (electron/app-proxy.js) writes the same note for the program
- * behind it:
- *
- *   06 'S'  protocol (6 TCP, 17 UDP)  family (4, 6)
- *   its own port, the port it connected to  (big endian)
- *   its own address, the address it connected to  (16 bytes each)
- *
- * Nothing is looked up while no program is picked and nobody asks for the
- * list (APPS). Anything on this computer could write a note about another
- * program: all it gets is its own connection sent through Tor.
- *
- *   APP-TOR <key>, APP-UNTOR <key>, APP-TOR-CLEAR   the programs picked; its
- *       open connections end, so the next ones go the way it now goes
- *   APP-SELF <pid>  Shroudly's own process: never listed, never picked
- *   APPS  -> {"type":"app","key":K,"name":N,"open":n,"tor":0|1} for each
- *            program seen, then {"type":"apps_end","n":N}
+ * The identity is used by APPS reporting and by connection attribution. The
+ * tunnel note is not an authorization mechanism: it identifies the socket
+ * owner, while routing policy is handled independently.
  */
 #ifndef SHROUDLY_APPOF_H
 #define SHROUDLY_APPOF_H
@@ -60,14 +37,6 @@ int  appof_note_put(uint8_t *b, const app_flow *f);
 
 /* The programs picked. add: 1 new, 0 there already, -1 not a key or no room;
  * del: 1 it was there. */
-int  appof_tor_add(const char *key);
-int  appof_tor_del(const char *key);
-void appof_tor_clear(void);
-int  appof_tor_any(void);
-/* Moves with every change: what was found before it is asked again. */
-unsigned appof_gen(void);
-/* 1 if f is a connection of a program picked. */
-int  appof_tor(const app_flow *f);
 
 /* Which of n connections (f) are the program key's: mine[i] 1 or 0. */
 void appof_whose(const app_flow *f, int n, const char *key, uint8_t *mine);

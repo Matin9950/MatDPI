@@ -106,7 +106,6 @@
  * on Irancell) no longer sent there at once after a few. One more connection
  * a batch keeps the count. */
 #define BURST_BATCH        8
-#define BURST_SITE         12   /* a name whose site the last way out carries: two batches */
 #define BURST_GAP_MS       40
 #define ATT_BUDGET_ALL_MS  24000
 /* The first attempt's wait is long, for a server that is slow. But when
@@ -119,9 +118,6 @@
 /* After the ladder is over with nothing answered, its connections are still
  * listened to for this long; then the oldest is simply relayed. */
 #define RACE_MAX_MS 30000
-/* The same wait where the last way out (--fallback-file) is there and has
- * carried something lately: the better bet by then. */
-#define RACE_FB_MS  3000
 /* How many re-dialled connections all ladders together may hold open at once.
  * A ladder's first connection is the client's own and is not counted. Many
  * computers behind one small router (an internet cafe, a school) share its
@@ -543,198 +539,6 @@ static int cool_is(const char *h) {
     if (g_cool[i].host[0] && strcmp(g_cool[i].host, h) == 0) { yes = age_ms(now, g_cool[i].t) < COOL_MS; break; }
   mutex_unlock(&g_cool_mx);
   return yes;
-}
-
-/* ── names the last way out carries ──────────────────────────────────────
- * A name that nothing but the last way out (--fallback-file) got through to,
- * and when it first did: its next connections go straight there instead of
- * paying the whole ladder again, for FB_MS. Then the techniques are tried
- * again: until 2.6.74 each connection Tor carried renewed the time, so a
- * name Tor took once (a moment the network failed, a wake from sleep) stayed
- * on Tor for as long as it was used, and everything crawled ("since the Tor
- * feature it always uses Tor"). Keyed by the name itself, never its site:
- * one name of a site needing it says nothing about the others (an API that
- * turns this client away, say). */
-#define FB_SLOTS 128
-#define FB_MS    (15 * 60 * 1000)
-static struct { char host[256]; char site[256]; uint64_t t; } g_fb[FB_SLOTS];
-static mutex_t g_fb_mx;
-
-/* Kept, or its time renewed. 1 if it was not kept before. */
-static int fb_put(const char *h) {
-  if (!h[0] || strlen(h) >= sizeof(g_fb[0].host)) return 0;
-  mutex_lock(&g_fb_mx);
-  uint64_t now = now_ms();
-  int slot = 0, had = 0;
-  for (int i = 0; i < FB_SLOTS; i++) {
-    if (g_fb[i].host[0] && strcmp(g_fb[i].host, h) == 0) { slot = i; had = age_ms(now, g_fb[i].t) < FB_MS; break; }
-    if (g_fb[i].t < g_fb[slot].t) slot = i;   /* else the oldest (or an empty one) */
-  }
-  /* Kept already: its time stays, so the techniques get their turn again. */
-  if (!had) {
-    snprintf(g_fb[slot].host, sizeof(g_fb[slot].host), "%s", h);
-    if (!site_reg(h, g_fb[slot].site, sizeof(g_fb[slot].site))) g_fb[slot].site[0] = 0;
-    g_fb[slot].t = now;
-  }
-  mutex_unlock(&g_fb_mx);
-  return !had;
-}
-
-/* ── names the network keeps cutting ─────────────────────────────────────
- * A name a technique opens but the network cuts each time soon after (in
- * Iran, WhatsApp's and Instagram's: they connect, then nothing comes back):
- * another technique is tried for its next connection (hs_on_cut), and once
- * its cuts within CUTS_WIN_MS weigh CUTS_TO_FB (three sure ones, see
- * CUT_W_SURE), while no connection to the site was answered (report: not
- * site_ok), its next connections go to
- * the last way out first, where one is set and may be used (fallback_ok).
- * Not running yet, that is said (fallback, ok 0) with the name, which starts
- * it or asks the user; the techniques go on meanwhile. Per name, as g_fb. */
-#define CUT_SLOTS   128
-#define CUTS_TO_FB  6
-/* What one cut weighs toward CUTS_TO_FB: a connection that stopped in the
- * middle of a record or was reset on a request in flight is the network's
- * doing, three of them are enough; a request nobody answered (noreply) is
- * what a server holding a request open looks like too (a long poll, a video
- * server that never got to it), so it takes six of those. Until 2.6.75 every
- * cut counted alike: on Türk Telekom three connections to one of YouTube's
- * video servers going unanswered at the same moment were enough to send it
- * to Tor, on a network that blocks none of it. */
-#define CUT_W_SURE  2
-#define CUT_W_WEAK  1
-#define CUTS_WIN_MS (10 * 60 * 1000)
-static struct { char host[256]; int n; uint64_t t; } g_cuts[CUT_SLOTS];
-static mutex_t g_cuts_mx;
-
-static void cuts_note(const char *h, int w) {
-  if (!h || !h[0] || strlen(h) >= sizeof(g_cuts[0].host)) return;
-  mutex_lock(&g_cuts_mx);
-  uint64_t now = now_ms();
-  int slot = 0, had = 0;
-  for (int i = 0; i < CUT_SLOTS; i++) {
-    if (g_cuts[i].host[0] && strcmp(g_cuts[i].host, h) == 0) { slot = i; had = 1; break; }
-    if (g_cuts[i].t < g_cuts[slot].t) slot = i;   /* else the oldest (or an empty one) */
-  }
-  if (!had || age_ms(now, g_cuts[slot].t) >= CUTS_WIN_MS) {
-    snprintf(g_cuts[slot].host, sizeof(g_cuts[slot].host), "%s", h);
-    g_cuts[slot].n = 0;
-  }
-  g_cuts[slot].n += w;
-  g_cuts[slot].t = now;
-  mutex_unlock(&g_cuts_mx);
-}
-
-static int cuts_many(const char *h) {
-  int yes = 0;
-  mutex_lock(&g_cuts_mx);
-  uint64_t now = now_ms();
-  for (int i = 0; i < CUT_SLOTS; i++)
-    if (g_cuts[i].host[0] && strcmp(g_cuts[i].host, h) == 0) { yes = g_cuts[i].n >= CUTS_TO_FB && age_ms(now, g_cuts[i].t) < CUTS_WIN_MS; break; }
-  mutex_unlock(&g_cuts_mx);
-  return yes;
-}
-
-/* ── a network that freezes a name after so many bytes ───────────────────
- * Connections to one name that each stop in the middle of a TLS record at
- * about the same amount from the server: what a filter does that lets a
- * connection open and then starves it (Russia: about 16 KB to Cloudflare's
- * addresses; Iran, Shatel: abs.twimg.com and pbs.twimg.com at 43 to 46 KB,
- * eighteen times in six minutes, so X opened and never finished loading).
- * It is the address and the amount, not the name in the handshake, so no
- * technique gets past it: after FRZ_SAME of them the name's next
- * connections go to the last way out. Counted whether or not the site's
- * other connections answer (site_ok): a server holding a request open does
- * not stop in the middle of a record at the same byte each time. */
-#define FRZ_SLOTS 64
-#define FRZ_SAME  3
-#define FRZ_MIN_KB 4
-static struct { char host[256]; int kb, same; uint64_t t; } g_frz[FRZ_SLOTS];
-
-static void cuts_freeze(const char *h, int kb) {
-  if (!h || !h[0] || strlen(h) >= sizeof(g_frz[0].host) || kb < FRZ_MIN_KB) return;
-  int reached = 0;
-  mutex_lock(&g_cuts_mx);
-  uint64_t now = now_ms();
-  int slot = 0, had = 0;
-  for (int i = 0; i < FRZ_SLOTS; i++) {
-    if (g_frz[i].host[0] && strcmp(g_frz[i].host, h) == 0) { slot = i; had = 1; break; }
-    if (g_frz[i].t < g_frz[slot].t) slot = i;
-  }
-  int alike = had && age_ms(now, g_frz[slot].t) < CUTS_WIN_MS;
-  if (alike) {
-    int d = kb > g_frz[slot].kb ? kb - g_frz[slot].kb : g_frz[slot].kb - kb;
-    int tol = g_frz[slot].kb / 8 > 2 ? g_frz[slot].kb / 8 : 2;
-    alike = d <= tol;
-  }
-  if (!alike) {
-    snprintf(g_frz[slot].host, sizeof(g_frz[slot].host), "%s", h);
-    g_frz[slot].kb = kb;
-    g_frz[slot].same = 0;
-  }
-  g_frz[slot].same++;
-  g_frz[slot].t = now;
-  reached = g_frz[slot].same >= FRZ_SAME;
-  mutex_unlock(&g_cuts_mx);
-  if (reached) cuts_note(h, CUTS_TO_FB);
-}
-
-static void cuts_forget(void) {
-  mutex_lock(&g_cuts_mx);
-  memset(g_cuts, 0, sizeof(g_cuts));
-  memset(g_frz, 0, sizeof(g_frz));
-  mutex_unlock(&g_cuts_mx);
-}
-
-/* Another name of a site the last way out carries now (issue #77): its
- * ladder is quick where the last way out is up, so a page's images and API
- * names do not each wait as long as the first did. The untouched request
- * gets a moment, not its five seconds, and the whole list goes out at once
- * (BURST_SITE). Until 2.6.75 it was short instead: six seconds, which the
- * untouched request alone used up, and then the last way out, with no
- * technique tried. One name of Roblox that answers nobody had sent the
- * game's other names to Tor like that (Türk Telekom: "it freezes, it cuts
- * out halfway"), where a technique opens every one of them. */
-static int fb_site_is(const char *h) {
-  char site[256];
-  /* By the registrable domain, never SITE_FAMILY (as ok_key, #79): since
-   * 2.6.58 one Roblox name the last way out carried (a stats server that
-   * does not answer) gave every rbxcdn.com name the short ladder too, and
-   * the game's maps and items went to Tor after 6 s, where they crawl. */
-  if (!site_reg(h, site, sizeof(site))) return 0;
-  int yes = 0;
-  mutex_lock(&g_fb_mx);
-  uint64_t now = now_ms();
-  for (int i = 0; i < FB_SLOTS && !yes; i++)
-    if (g_fb[i].host[0] && g_fb[i].site[0] && strcmp(g_fb[i].site, site) == 0) yes = age_ms(now, g_fb[i].t) < FB_MS;
-  mutex_unlock(&g_fb_mx);
-  return yes;
-}
-
-static int fb_is(const char *h) {
-  int yes = 0;
-  mutex_lock(&g_fb_mx);
-  uint64_t now = now_ms();
-  for (int i = 0; i < FB_SLOTS; i++)
-    if (g_fb[i].host[0] && strcmp(g_fb[i].host, h) == 0) { yes = age_ms(now, g_fb[i].t) < FB_MS; break; }
-  mutex_unlock(&g_fb_mx);
-  return yes;
-}
-
-static void fb_drop(const char *h) {
-  mutex_lock(&g_fb_mx);
-  for (int i = 0; i < FB_SLOTS; i++)
-    if (g_fb[i].host[0] && strcmp(g_fb[i].host, h) == 0) { g_fb[i].host[0] = 0; g_fb[i].t = 0; }
-  mutex_unlock(&g_fb_mx);
-}
-
-/* The other names of h's site the last way out keeps, let go. */
-static void fb_drop_site(const char *h) {
-  char site[256];
-  if (!site_reg(h, site, sizeof(site))) return;
-  mutex_lock(&g_fb_mx);
-  for (int i = 0; i < FB_SLOTS; i++)
-    if (g_fb[i].host[0] && g_fb[i].site[0] && strcmp(g_fb[i].site, site) == 0) { g_fb[i].host[0] = 0; g_fb[i].t = 0; }
-  mutex_unlock(&g_fb_mx);
 }
 
 /* Something answered for the host. */
@@ -1269,7 +1073,7 @@ int engine_is_running(void) { return atomic_load(&g_running); }
 void engine_emit_stats(void) {
   engine_printf("{\"type\":\"stats\",\"conns_total\":%llu,\"conns_active\":%llu,"
          "\"bytes_up\":%llu,\"bytes_down\":%llu,\"desync\":%llu,"
-         "\"tls\":%llu,\"http\":%llu,\"probe_ok\":%llu,\"probe_fail\":%llu,\"blocked\":%llu,\"fallback\":%llu,"
+         "\"tls\":%llu,\"http\":%llu,\"probe_ok\":%llu,\"probe_fail\":%llu,\"blocked\":%llu,"
          "\"udp_in\":%llu}\n",
          (unsigned long long)atomic_load(&g_stats.conns_total),
          (unsigned long long)atomic_load(&g_stats.conns_active),
@@ -1281,7 +1085,6 @@ void engine_emit_stats(void) {
          (unsigned long long)atomic_load(&g_stats.probe_success),
          (unsigned long long)atomic_load(&g_stats.probe_fail),
          (unsigned long long)adblock_total(),
-         (unsigned long long)atomic_load(&g_stats.fallback),
          (unsigned long long)atomic_load(&g_stats.udp_in));
 }
 
@@ -1522,12 +1325,6 @@ static int load_proxy_line(const char *path, int *kind_out, char *host_out, uint
 int engine_load_upstream(engine_config *cfg, const char *path) {
   return load_proxy_line(path, &cfg->upstream_kind, cfg->upstream_host, &cfg->upstream_port,
                          cfg->upstream_user, cfg->upstream_pass);
-}
-
-/* --fallback-file: the same line, for the last way out. */
-int engine_load_fallback(engine_config *cfg, const char *path) {
-  return load_proxy_line(path, &cfg->fallback_kind, cfg->fallback_host, &cfg->fallback_port,
-                         cfg->fallback_user, cfg->fallback_pass);
 }
 
 /* ── stand-in addresses (--fake-net) ─────────────────────────────────────
@@ -2777,36 +2574,6 @@ static void json_host(char *out, size_t cap, const char *in) {
  * it is a different kind of filter. */
 static void report(const char *ev, const char *host, const char *strat,
                    int attempts, int fam, const char *note) {
-  /* Counted toward the last way out only while the site works nowhere
-   * else: a cut beside its other connections answering (site_ok) is that
-   * server's own way (a request it holds open), not a block. */
-  /* Frozen at the same amount again and again (cuts_freeze): the network's
-   * doing, site_ok or not. For a stall, attempts is the KB that came. */
-  if (strcmp(ev, "cut") == 0 && strat && strcmp(strat, "stall") == 0) cuts_freeze(host, attempts);
-  if (strcmp(ev, "cut") == 0 && !(note && strcmp(note, "site_ok") == 0)) {
-    cuts_note(host, strat && strcmp(strat, "noreply") == 0 ? CUT_W_WEAK : CUT_W_SURE);
-    /* Frozen after about 16 KB from the server: what Russia's filters do to
-     * the addresses of Cloudflare and other hosts abroad. No technique gets
-     * past it, since it is the address and the amount, not the name, so the
-     * next connection goes to the last way out at once instead of after two
-     * more broken pages (freeip.me on T2 in Moscow). */
-    /* With Advanced mode beside it, that server's next connections go the
-     * stronger way (cut_addr, rawscope.h), whose decoy the filter takes for
-     * the connection's own ClientHello, which zapret's users get past it
-     * with: given its chance, the name goes to the last way out only if
-     * the cuts go on (three sure ones, or the same amount three times,
-     * cuts_freeze). Rostelecom, 2.6.85: x.com was sent to Tor at its first
-     * cut, a Tor that could not start there, and never had the chance. */
-    if (strat && strcmp(strat, "stall") == 0 && attempts >= 12 && attempts <= 24 && !atomic_load(&g_advanced))
-      cuts_note(host, CUTS_TO_FB);
-  }
-  /* Every technique failed for a name while another name of its site goes
-   * through the last way out already: counted like a cut, so after a few its
-   * next connections go there at once. An app that gives up on a connection
-   * in two or three seconds (Instagram on Irancell: i.instagram.com, dozens
-   * a minute) left before the ladder reached Tor, every time, and never got
-   * a byte, while test-gateway.instagram.com worked through Tor beside it. */
-  if (strcmp(ev, "blocked") == 0 && g_cfg.fallback_kind && !g_cfg.upstream_kind && fb_site_is(host)) cuts_note(host, CUT_W_SURE);
   char h[256];
   json_host(h, sizeof(h), host);
   engine_printf("{\"type\":\"%s\",\"host\":\"%s\",\"strategy\":\"%s\","
@@ -3526,12 +3293,6 @@ typedef struct {
    * Initial refused, the rest dropped), 2 not QUIC (a call's or a game's
    * own datagrams on 443: sent like any other). */
   int quic443;
-  /* A program the user sends through Tor (appof.h), which carries no
-   * datagrams: its QUIC is refused, so that it uses TCP; a call's or a
-   * game's go as ever. As of which change of the list that was looked at. */
-  app_flow from;
-  int app_tor, quic_seen;
-  unsigned app_gen;
   /* Through the user's own server (udp_up_ready): the association's control
    * connection there, a socket connected to the relay it named, and when
    * one was last asked for (0: never). */
@@ -4140,21 +3901,6 @@ static void udp_up_to_client(udp_assoc *u) {
 }
 
 /* Datagrams from the client: each one, unwrapped, goes to its destination. */
-/* 1 while the program behind it is one the user sends through Tor. Asked
- * again only after a change: QUIC it had open by then is let go too, and
- * taken as before once it is off the list. */
-static int udp_app_tor(udp_assoc *u) {
-  unsigned gen = appof_gen();
-  if (u->app_gen != gen) {
-    int was = u->app_tor;
-    u->app_gen = gen;
-    u->app_tor = g_cfg.fallback_kind && !g_cfg.upstream_kind && appof_tor(&u->from);
-    if (u->app_tor && !was && u->quic_seen) u->quic443 = 1;
-    else if (was && !u->app_tor) u->quic443 = 0;
-  }
-  return u->app_tor;
-}
-
 static void udp_from_client(udp_assoc *u) {
   for (int i = 0; i < UDP_DRAIN; i++) {
     struct sockaddr_storage from; socklen_t fl = sizeof(from);
@@ -4199,13 +3945,13 @@ static void udp_from_client(udp_assoc *u) {
      * Every datagram to 443 dropped had cut what uses UDP 443 for itself
      * (calls' relays among them: SR-F040, WhatsApp calls stuck on
      * "connecting"). */
-    if (d.port == 443 && (g_cfg.drop_quic || g_cfg.upstream_kind || udp_app_tor(u))) {
+    if (d.port == 443 && (g_cfg.drop_quic || g_cfg.upstream_kind)) {
       int long_hdr = plen >= 5 && (payload[0] & 0xc0) == 0xc0 &&
                      (payload[1] | payload[2] | payload[3] | payload[4]) != 0;
       if (u->quic443 != 2 && long_hdr) { u->quic443 = 1; udp_quic_refused(u, &d, u->buf, payload, plen); continue; }
       if (u->quic443 == 1) continue;
       u->quic443 = 2;
-    } else if (d.port == 443 && plen >= 5 && (payload[0] & 0xc0) == 0xc0) u->quic_seen = 1;
+    }
     /* With the user's own server taking datagrams too (udp_up_ready), every
      * one but DNS (the encrypted forwarder's) and the local network's goes
      * through it, as it came, header and all: calls and games leave from
@@ -4627,7 +4373,6 @@ static void client_flow(sock_t c, app_flow *f) {
  * the late word of one that went out with an earlier technique must not move
  * the search twice. Returns 1 when it printed a line (the caller may hold
  * the client a moment, see RAW_HOLD_MS). */
-static void raw_to_fallback(const char *k);
 
 static int raw_result(const char *k, uint16_t port, int cand, int inherited, int ok, int how,
                       int fam, int cport) {
@@ -4722,7 +4467,6 @@ static int raw_result(const char *k, uint16_t port, int cand, int inherited, int
     e->next = -1; e->round = 0; e->tries = 0; e->refused = 0;
     e->rest_until = now + RAW_REST_MS;
     mutex_unlock(&g_raw_mx);
-    raw_to_fallback(k);
     return printed;
   }
   mutex_unlock(&g_raw_mx);
@@ -5632,81 +5376,26 @@ static void b64(const uint8_t *in, size_t n, char *out) {
 
 /* One line said now and then, not one per connection. `why`: one of the
  * fixed reasons below (nothing to escape). */
-/* A server to go through: the user's own (--upstream-file) or the last way
- * out (--fallback-file), each with its own line in the log. */
+/* The proxy configured by the user in --upstream-file. */
 typedef struct {
   int kind;               /* 1: SOCKS5, 2: HTTP CONNECT */
   const char *host;
   uint16_t port;
   const char *user, *pass;
-  int fallback;
 } proxy_ref;
 
 static proxy_ref upstream_ref(void) {
-  proxy_ref r = { g_cfg.upstream_kind, g_cfg.upstream_host, g_cfg.upstream_port, g_cfg.upstream_user, g_cfg.upstream_pass, 0 };
+  proxy_ref r = { g_cfg.upstream_kind, g_cfg.upstream_host, g_cfg.upstream_port, g_cfg.upstream_user, g_cfg.upstream_pass };
   return r;
 }
-static proxy_ref fallback_ref(void) {
-  proxy_ref r = { g_cfg.fallback_kind, g_cfg.fallback_host, g_cfg.fallback_port, g_cfg.fallback_user, g_cfg.fallback_pass, 1 };
-  return r;
-}
-
-/* When the last way out last carried a connection (0: not yet). */
-static atomic_uint_fast64_t g_fb_ok_at = 0;
-/* Whether the last way out listens on this computer (Tor started and kept
- * running by the app), looked at most once every two seconds. */
-static atomic_uint_fast64_t g_fb_seen_at = 0;
-static atomic_int g_fb_seen = 0;
-static int fallback_listening(void) {
-  if (!g_cfg.fallback_kind) return 0;
-  uint64_t now = now_ms(), t = atomic_load(&g_fb_seen_at);
-  if (t && age_ms(now, t) < 2000) return atomic_load(&g_fb_seen);
-  atomic_store(&g_fb_seen_at, now);
-  int fam = 0;
-  dial_info di;
-  sock_t s = dial_proxy(g_cfg.fallback_host, g_cfg.fallback_port, 0, 0, 0, &fam, &di);
-  int yes = s != SOCK_INVALID;
-  if (yes) sock_close(s);
-  atomic_store(&g_fb_seen, yes);
-  return yes;
-}
-/* Worth going to rather than waiting out a silent ladder's late answer
- * (RACE_FB_MS): it carried something lately, or it is there now (issue
- * #77: Tor ready, nothing carried yet, used to mean a 30 s wait). */
-static int fallback_alive(void) {
-  uint64_t t = atomic_load(&g_fb_ok_at);
-  if (t && age_ms(now_ms(), t) < 10 * 60 * 1000) return 1;
-  return fallback_listening();
-}
-
 static void proxy_report(const proxy_ref *x, const char *why, const char *host) {
-  static atomic_uint_fast64_t last[2] = { 0, 0 };
-  int i = x->fallback ? 1 : 0;
-  uint64_t t = now_ms(), prev = atomic_load(&last[i]);
+  static atomic_uint_fast64_t last = 0;
+  uint64_t t = now_ms(), prev = atomic_load(&last);
   if (prev && t - prev < 30000) return;
-  atomic_store(&last[i], t);
-  /* The last way out: the name that needed it too, so the app can say which
-   * site asks for it (it asks the user before Tor first starts). */
-  if (x->fallback && host && host[0]) {
-    char h[256];
-    json_host(h, sizeof(h), host);
-    engine_printf("{\"type\":\"fallback\",\"ok\":0,\"why\":\"%s\",\"host\":\"%s\"}\n", why, h);
-  } else {
-    engine_printf("{\"type\":\"%s\",\"ok\":0,\"why\":\"%s\"}\n", x->fallback ? "fallback" : "upstream", why);
-  }
+  atomic_store(&last, t);
+  (void)x; (void)host;
+  engine_printf("{\"type\":\"upstream\",\"ok\":0,\"why\":\"%s\"}\n", why);
 }
-
-/* Set by proxy_open once the server greeted us (it spoke SOCKS / took the
- * CONNECT), so a failure after that is the server not reaching the site,
- * not a server that is not there (via_fallback, fbmiss_note). */
-static _Thread_local int t_proxy_greeted;
-/* Set by proxy_open when the server, having greeted us, broke off before
- * its answer and before its time was up: it went away (Tor started again
- * over a new network, or stopped), which says nothing about the site. */
-static _Thread_local int t_proxy_gone;
-/* Set by proxy_open when the server answered that the site cannot be
- * reached (a SOCKS reply other than success, an HTTP status other than 200). */
-static _Thread_local int t_proxy_said;
 
 /* SOCKS5's greeting on s, and the user name and password when the server
  * asks for them. 0: it took us. 1: it spoke SOCKS and turned us away (said
@@ -5716,7 +5405,6 @@ static int socks5_hello(sock_t s, const proxy_ref *x, const char *host) {
   int auth = x->user[0] != 0;
   uint8_t hello[4] = { 5, (uint8_t)(auth ? 2 : 1), 0, 2 };
   if (sock_send_all(s, hello, auth ? 4 : 3, 0) != 0 || recv_exact(s, b, 2) != 0 || b[0] != 5) return -1;
-  t_proxy_greeted = 1;
   if (b[1] == 2 && auth) {
     size_t ul = strlen(x->user), pl = strlen(x->pass), k = 0;
     b[k++] = 1; b[k++] = (uint8_t)ul; memcpy(b + k, x->user, ul); k += ul;
@@ -5737,12 +5425,9 @@ static sock_t proxy_open(const proxy_ref *x, const char *host, uint16_t port) {
   dial_info di;
   sock_t s = dial_proxy(x->host, x->port, g_cfg.prefer_ipv6, 0, 0, &fam, &di);
   if (s == SOCK_INVALID) { proxy_report(x, "does not answer", host); return SOCK_INVALID; }
-  /* Tor through bridges takes longer to reach a site than a server of the
-   * user's own (Russia: webtunnel or meek, a new circuit): 15 s cut it off,
-   * every time, and nothing went through it. */
-  int wait_ms = x->fallback ? 45000 : 15000;
+  /* The configured upstream proxy has a bounded response time. */
+  int wait_ms = 15000;
   sock_set_timeouts(s, wait_ms);
-  uint64_t t0 = now_ms();
   int greeted = 0;
   sock_set_nodelay(s, 1);
   size_t hl = strlen(host);
@@ -5761,7 +5446,7 @@ static sock_t proxy_open(const proxy_ref *x, const char *host, uint16_t port) {
     else { b[k++] = 3; b[k++] = (uint8_t)hl; memcpy(b + k, host, hl); k += hl; }
     b[k++] = (uint8_t)(port >> 8); b[k++] = (uint8_t)port;
     if (sock_send_all(s, b, k, 0) != 0 || recv_exact(s, b, 4) != 0 || b[0] != 5) goto bad;
-    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }   /* the site, not the server */
+    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }   /* the site, not the server */
     int rest = b[3] == 1 ? 4 : b[3] == 4 ? 16 : -1;
     if (rest < 0 && b[3] == 3) { if (recv_exact(s, b, 1) != 0) goto bad; rest = b[0]; }
     if (rest < 0 || recv_exact(s, b, rest + 2) != 0) goto bad;
@@ -5801,17 +5486,12 @@ static sock_t proxy_open(const proxy_ref *x, const char *host, uint16_t port) {
     int code = 0;
     if (sscanf((const char *)b, "HTTP/1.%*d %d", &code) != 1) goto bad;
     if (code == 407) { proxy_report(x, "asks for a user name and password", host); goto quiet; }
-    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }
+    if (code != 200) { sock_close(s); return SOCK_INVALID; }
   }
   sock_set_timeouts(s, 0);
-  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());
   return s;
 bad:
-  /* It spoke SOCKS, then gave no answer to the site in time (or broke off):
-   * slow, not a server of another protocol. Broken off well before its time
-   * is up: the server went away (t_proxy_gone). */
-  if (greeted && age_ms(now_ms(), t0) + 2000 < (uint64_t)wait_ms) t_proxy_gone = 1;
-  proxy_report(x, greeted ? "did not reach the site in time" : "does not speak the protocol chosen", host);
+  /* The configured upstream did not respond within its timeout. */\n  proxy_report(x, greeted ? "did not reach the site in time" : "does not speak the protocol chosen", host);
 quiet:
   sock_close(s);
   return SOCK_INVALID;
@@ -6024,15 +5704,6 @@ static int public_target(const char *host, uint16_t port, char *at, size_t cap) 
   return inet_ntop(ss.ss_family, ss.ss_family == AF_INET ? (void *)&a4->sin_addr : (void *)&a6->sin6_addr, at, (socklen_t)cap) ? 0 : -1;
 }
 
-/* The same for the last way out: whether it may be given host for this
- * connection. By its name then (a name's address here may be the network's
- * false one, which is why it goes there); Tor itself connects to no private
- * address. */
-static int public_may(const socks_req *rq, const char *host) {
-  char at[INET6_ADDRSTRLEN];
-  return !rq->public_only || public_target(host, rq->port, at, sizeof(at)) == 0;
-}
-
 static void via_upstream(sock_t client, socks_req *rq, uint8_t *first) {
   const char *target = rq->host;
   char at[INET6_ADDRSTRLEN];
@@ -6073,389 +5744,6 @@ static void via_plain(sock_t client, socks_req *rq) {
   conns_route(t_conn, CONN_DIRECT);
   relay(client, up, NULL);
   sock_close(up);
-}
-
-/* ── the search goes on behind the last way out ──────────────────────────
- * A ladder has one connection's time: the untouched request and four or
- * five techniques on a network that drops without a word, the untouched
- * request alone for a name whose site the last way out carries already
- * (as it was until 2.6.75). Before there was a last way out the browser's next
- * tries carried on down the list (rs_put) until a technique opened the site,
- * and from then on it was fast. With one, the first ladder that ran out
- * handed the name to it and nothing looked any further: where the technique
- * that works comes late in the list (Türk Telekom, Turkcell Superonline) the
- * site stayed on Tor, slow, on a network where nothing needs Tor ("it worked
- * in the old version"). And a moment the network was down sent every name
- * in use there for FB_MS.
- *
- * So while the last way out carries a name it took over from a ladder, the
- * rest of the list is tried behind it, off the app's connection: the app's
- * own first payload again (a ClientHello, or a GET: retry_safe), each
- * technique the ladder did not get to on a connection of its own, the
- * answer judged as a ladder judges it and the connection closed. One that
- * gets through is learned and the name goes back to its own way (fb_drop,
- * "direct"). Nothing found: once more after BG_REST_MS and once after that,
- * then only the untouched request and what is known for the name, which is
- * what a network that is itself again answers. A name the last way out took
- * because no address of it could be reached has no payload: for it, only
- * whether it connects now (BG_REST_ADDR_MS: sooner, since that is what a
- * network down for a moment looks like). A name that found its way back
- * takes the other names of its site with it (fb_drop_site): what opened it
- * is theirs to try (ladder_start), before the last way out again. Never for a name the user sends there (conns_tor)
- * or one the network cuts after it opens (cuts_many): those are not waiting
- * for a technique. At most BG_MAX at a time; a name that finds no room is
- * simply not searched this time. */
-#define BG_MAX      6
-#define BG_WAIT_MS  2500
-#define BG_DIAL_MS  6000
-static const int BG_REST_MS[] = { 0, 45 * 1000, 4 * 60 * 1000 };
-static const int BG_REST_ADDR_MS[] = { 10 * 1000, 35 * 1000, 4 * 60 * 1000 };   /* no payload: only whether it connects */
-/* No address of a name answers and the last way out is not running: it is
- * asked for (started, or the user asked: "Open ... through Tor?") only if
- * the name is still out of reach this long after. A network that went away
- * for a moment makes every name unreachable for a few seconds; on Türk
- * Telekom the question came ten seconds after the Wi-Fi was back, the user
- * said yes, and from then on Tor was started in every session. */
-#define BG_ASK_MS 10000
-typedef struct {
-  int ask;              /* not on the last way out yet: whether it is to be asked for (bg_ask) */
-  char fbkey[256];      /* the name the last way out keeps */
-  char key[256];        /* the name techniques are learned for */
-  char dial_host[256];
-  uint16_t port;
-  int doh;
-  unsigned gen;         /* the engine run it belongs to */
-  uint8_t *first;       /* the app's first payload; NULL: only whether it connects */
-  int flen;
-  uint32_t tried;       /* techniques the ladder itself tried */
-  int from;             /* the first it did not get to */
-  int pub;              /* asked for by someone else: held to t_public here too */
-  int slot;
-} bg_job;
-static struct { char host[256]; } g_bg[BG_MAX];
-static mutex_t g_bg_mx;
-
-static int bg_alive(const bg_job *j) {
-  return atomic_load(&g_running) && atomic_load(&g_generation) == j->gen && (j->ask || fb_is(j->fbkey));
-}
-
-/* One attempt: 1 answered (or, with no payload, connected), 0 not, -1 no
- * address of it reachable now. */
-static int bg_try(const bg_job *j, const proto_info *pi, int c, int *fam) {
-  dial_info di;
-  sock_t s = dial(j->dial_host, j->port, g_cfg.prefer_ipv6, j->doh, BG_DIAL_MS, fam, &di);
-  if (s == SOCK_INVALID) return -1;
-  if (!j->first) { sock_close(s); return 1; }
-  int ok = 0, rlen = 0;
-  uint8_t *work = (uint8_t *)malloc(RELAY_BUF), *rbuf = (uint8_t *)malloc(RELAY_BUF);
-  if (work && rbuf) {
-    memcpy(work, j->first, (size_t)j->flen);
-    if (attempt_send(s, *fam, work, RELAY_BUF, j->flen, pi, c) == 0 && sock_wait_readable(s, BG_WAIT_MS) == 1)
-      ok = read_reply(s, pi, rbuf, RELAY_BUF, &rlen, !doh_local_name(j->key) && !ip_literal(j->key)) == ATT_OK;
-  }
-  free(work); free(rbuf);
-  sock_close(s);
-  return ok;
-}
-
-static void *bg_thread(void *arg) {
-  bg_job *j = (bg_job *)arg;
-  t_public = j->pub;
-  proto_info pi;
-  memset(&pi, 0, sizeof(pi));
-  if (j->first) proto_inspect(j->first, (size_t)j->flen, &pi);
-  int np = strategy_preset_count(), found = 0, made = 0;
-  if (j->ask) {
-    /* Still no address of it answering a while later: now the last way out
-     * is asked for (which starts it, or asks the user). Answering again, it
-     * was the network, and nothing is said. */
-    for (uint64_t until = now_ms() + BG_ASK_MS; now_ms() < until && bg_alive(j); ) sleep_ms(250);
-    int fam = 0;
-    if (bg_alive(j) && bg_try(j, &pi, ATT_PLAIN, &fam) != 1 && bg_alive(j) && !fallback_alive()) {
-      proxy_ref x = fallback_ref();
-      proxy_report(&x, "does not answer", j->fbkey);
-    }
-    found = 1;   /* nothing more to do for it */
-  }
-  for (int round = 0; round < 3 && !found; round++) {
-    /* In short sleeps: the engine may stop, or the name leave the last way out. */
-    for (uint64_t until = now_ms() + (uint64_t)(j->first ? BG_REST_MS[round] : BG_REST_ADDR_MS[round]); now_ms() < until && bg_alive(j); ) sleep_ms(250);
-    if (!bg_alive(j)) break;
-    int cand[ATT_MAX], n = 0;
-    if (!j->first) {
-      cand[n++] = ATT_PLAIN;
-    } else if (round == 0) {
-      unsigned avoid = pi.kind == PROTO_TLS ? (av_get(j->key) | TRAIT_HTTP) : 0;
-      for (int k = 0; k < np && n < ATT_MAX; k++) {
-        int i = (j->from + k) % np;
-        if (i < 32 && ((j->tried >> i) & 1u)) continue;
-        if (preset_fits(i, avoid)) cand[n++] = i;
-      }
-    } else {
-      int from, learned, inherited, stale, site_from;
-      ladder_start(j->key, 0, &from, &learned, &inherited, &stale, &site_from);
-      cand[n++] = ATT_PLAIN;
-      if (learned >= 0 && learned < np) cand[n++] = learned;
-    }
-    for (int a = 0; a < n && !found && bg_alive(j); a++) {
-      int fam = 0;
-      int r = bg_try(j, &pi, cand[a], &fam);
-      if (r < 0) break;                      /* not reachable now: this round is over */
-      made++;
-      if (r != 1) continue;
-      found = 1;
-      int c = cand[a];
-      if (j->first && c >= 0) {
-        hs_put(j->key, c);
-        report("bypass", j->key, strategy_preset(c)->name, made, fam, NULL);
-      }
-      rs_drop(j->key);
-      cool_drop(j->key);
-      fb_drop(j->fbkey);
-      if (j->first) fb_drop_site(j->fbkey);
-      char h[256];
-      json_host(h, sizeof(h), j->fbkey);
-      engine_printf("{\"type\":\"direct\",\"host\":\"%s\",\"strategy\":\"%s\"}\n",
-                    h, j->first && c >= 0 ? strategy_preset(c)->name : "");
-    }
-  }
-  mutex_lock(&g_bg_mx);
-  g_bg[j->slot].host[0] = 0;
-  mutex_unlock(&g_bg_mx);
-  free(j->first);
-  free(j);
-  return NULL;
-}
-
-/* Start the search for a name the last way out has just taken over. first:
- * the app's first payload (copied), or NULL with flen 0. ask: instead, a
- * name no address of answers while the last way out is not running (see
- * BG_ASK_MS). */
-static void bg_start(const char *fbkey, const char *key, const char *dial_host, uint16_t port, int doh,
-                     const uint8_t *first, int flen, uint32_t tried, int from, int ask) {
-  if (!fbkey[0] || strlen(fbkey) >= sizeof(g_bg[0].host) || (!ask && (conns_tor(fbkey) || cuts_many(fbkey)))) return;
-  if (first && flen > 0) {
-    proto_info pi;
-    proto_inspect(first, (size_t)flen, &pi);
-    if (pi.kind == PROTO_UNKNOWN || !retry_safe(&pi, first, flen)) return;
-  }
-  bg_job *j = (bg_job *)calloc(1, sizeof(*j));
-  if (!j) return;
-  if (first && flen > 0) {
-    j->first = (uint8_t *)malloc((size_t)flen);
-    if (!j->first) { free(j); return; }
-    memcpy(j->first, first, (size_t)flen);
-    j->flen = flen;
-  }
-  snprintf(j->fbkey, sizeof(j->fbkey), "%s", fbkey);
-  snprintf(j->key, sizeof(j->key), "%s", key && key[0] ? key : fbkey);
-  snprintf(j->dial_host, sizeof(j->dial_host), "%s", dial_host);
-  j->port = port; j->doh = doh; j->tried = tried; j->from = from < 0 ? 0 : from; j->ask = ask; j->pub = t_public;
-  j->gen = atomic_load(&g_generation);
-  j->slot = -1;
-  mutex_lock(&g_bg_mx);
-  for (int i = 0; i < BG_MAX; i++) if (g_bg[i].host[0] && strcmp(g_bg[i].host, fbkey) == 0) { j->slot = -2; break; }
-  for (int i = 0; i < BG_MAX && j->slot == -1; i++) if (!g_bg[i].host[0]) { j->slot = i; snprintf(g_bg[i].host, sizeof(g_bg[i].host), "%s", fbkey); }
-  mutex_unlock(&g_bg_mx);
-  if (j->slot >= 0 && thread_spawn(bg_thread, j, 256 * 1024) == 0) return;
-  if (j->slot >= 0) { mutex_lock(&g_bg_mx); g_bg[j->slot].host[0] = 0; mutex_unlock(&g_bg_mx); }
-  /* No room to look again later: said now, as it always was. */
-  if (ask && j->slot == -1 && !fallback_alive()) { proxy_ref x = fallback_ref(); proxy_report(&x, "does not answer", fbkey); }
-  free(j->first);
-  free(j);
-}
-
-static void bg_search(const char *fbkey, const char *key, const char *dial_host, uint16_t port, int doh,
-                      const uint8_t *first, int flen, uint32_t tried, int from) {
-  bg_start(fbkey, key, dial_host, port, doh, first, flen, tried, from, 0);
-}
-
-/* ── the last way out (--fallback-file) ──────────────────────────────────
- * Only where it may be used: set, the user's own server not (that one
- * carries everything already), and a destination off this computer and its
- * network. */
-/* Public DNS resolvers, by name and by address (the ones Shroudly's own
- * encrypted DNS goes to through the engine, and the well-known ones apps and
- * browsers use). Never the last way out's: a resolver that cannot be reached
- * has others beside it, and lookups through Tor would make every site slow.
- * It was asked for all the same: "Open cloudflare-dns.com through Tor?" on
- * Türk Telekom the moment the phone changed network, and Tor started for
- * 194.242.2.2 in Iran, both of them Shroudly's own lookups. A name matches
- * itself and the names under it. */
-static const char *const DNS_RESOLVERS[] = {
-  "cloudflare-dns.com", "one.one.one.one", "dns.google", "dns.quad9.net", "adguard-dns.com", "dns.adguard.com",
-  "doh.opendns.com", "dns.opendns.com", "doh.sb", "dns.sb", "dns.mullvad.net", "dns.nextdns.io",
-  "1.1.1.1", "1.0.0.1", "162.159.36.1", "162.159.46.1", "104.16.248.249", "104.16.249.249",
-  "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112", "94.140.14.140", "94.140.14.141", "94.140.14.14", "94.140.15.15",
-  "208.67.222.222", "208.67.220.220", "185.222.222.222", "45.11.45.11", "194.242.2.2",
-  "2606:4700:4700::1111", "2606:4700:4700::1001", "2001:4860:4860::8888", "2001:4860:4860::8844",
-  "2620:fe::fe", "2a10:50c0::1:ff", "2620:119:35::35",
-};
-/* Equal, ASCII letters in either case (strcasecmp is not in every C library
- * the engine is built with: Windows on ARM has none). */
-static int same_ci(const char *a, const char *b) {
-  for (; *a && *b; a++, b++) if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
-  return *a == *b;
-}
-static int dns_resolver(const char *h) {
-  size_t hl = strlen(h);
-  for (size_t i = 0; i < sizeof(DNS_RESOLVERS) / sizeof(DNS_RESOLVERS[0]); i++) {
-    const char *r = DNS_RESOLVERS[i];
-    size_t rl = strlen(r);
-    if (hl == rl && same_ci(h, r)) return 1;
-    if (hl > rl && h[hl - rl - 1] == '.' && !strchr(r, ':') && !isdigit((unsigned char)r[rl - 1]) && same_ci(h + hl - rl, r)) return 1;
-  }
-  return 0;
-}
-
-static int fallback_ok(const char *host) {
-  return g_cfg.fallback_kind && !g_cfg.upstream_kind && host[0] && upstream_carries(host) && !dns_resolver(host);
-}
-
-/* ── names the last way out does not reach ───────────────────────────────
- * Tor running, but not reaching a name (it took the request, then no answer
- * from the site within its 45 s, or said the site is out of reach): a name
- * the network keeps cutting, or the user sends through Tor, waited those
- * 45 s on every connection before going the usual way, and an app gave up
- * first (India, Airtel: Roblox Studio stuck at "Setting up server", its
- * realtime-signalr.roblox.com sent to a Tor that never reached it, 16
- * connections, not a byte). After FBMISS_N such misses within FBMISS_WIN_MS
- * the name goes the usual way at once for FBMISS_REST_MS; one carried
- * clears it. */
-#define FBMISS_SLOTS   64
-#define FBMISS_N       2
-#define FBMISS_WIN_MS  (10 * 60 * 1000)
-#define FBMISS_REST_MS (10 * 60 * 1000)
-static struct { char host[256]; int n; uint64_t t, rest_until; } g_fbmiss[FBMISS_SLOTS];
-static mutex_t g_fbmiss_mx;
-
-static void fbmiss_note(const char *h) {
-  if (!h || !h[0] || strlen(h) >= sizeof(g_fbmiss[0].host)) return;
-  int told = 0;
-  mutex_lock(&g_fbmiss_mx);
-  uint64_t now = now_ms();
-  int slot = 0, had = 0;
-  for (int i = 0; i < FBMISS_SLOTS; i++) {
-    if (g_fbmiss[i].host[0] && strcmp(g_fbmiss[i].host, h) == 0) { slot = i; had = 1; break; }
-    if (g_fbmiss[i].t < g_fbmiss[slot].t) slot = i;
-  }
-  if (!had || age_ms(now, g_fbmiss[slot].t) >= FBMISS_WIN_MS) {
-    snprintf(g_fbmiss[slot].host, sizeof(g_fbmiss[slot].host), "%s", h);
-    g_fbmiss[slot].n = 0; g_fbmiss[slot].rest_until = 0;
-  }
-  g_fbmiss[slot].n++;
-  g_fbmiss[slot].t = now;
-  if (g_fbmiss[slot].n >= FBMISS_N && now >= g_fbmiss[slot].rest_until) {
-    g_fbmiss[slot].rest_until = now + FBMISS_REST_MS;
-    told = 1;
-  }
-  mutex_unlock(&g_fbmiss_mx);
-  if (told) {
-    char hh[256];
-    json_host(hh, sizeof(hh), h);
-    engine_printf("{\"type\":\"fallback_skip\",\"host\":\"%s\",\"min\":%d}\n", hh, FBMISS_REST_MS / 60000);
-  }
-}
-
-static int fbmiss_skip(const char *h) {
-  int yes = 0;
-  mutex_lock(&g_fbmiss_mx);
-  uint64_t now = now_ms();
-  for (int i = 0; i < FBMISS_SLOTS; i++)
-    if (g_fbmiss[i].host[0] && strcmp(g_fbmiss[i].host, h) == 0) { yes = now < g_fbmiss[i].rest_until; break; }
-  mutex_unlock(&g_fbmiss_mx);
-  return yes;
-}
-
-static void fbmiss_forget(void) {
-  mutex_lock(&g_fbmiss_mx);
-  memset(g_fbmiss, 0, sizeof(g_fbmiss));
-  mutex_unlock(&g_fbmiss_mx);
-}
-
-static void fbmiss_clear(const char *h) {
-  mutex_lock(&g_fbmiss_mx);
-  for (int i = 0; i < FBMISS_SLOTS; i++)
-    if (g_fbmiss[i].host[0] && strcmp(g_fbmiss[i].host, h) == 0) { g_fbmiss[i].host[0] = 0; g_fbmiss[i].n = 0; g_fbmiss[i].rest_until = 0; break; }
-  mutex_unlock(&g_fbmiss_mx);
-}
-
-/* A destination of an app's own protocol (not TLS or HTTP) that every
- * technique failed on: its next connections go to the last way out, where
- * one is set, for as long as a name the network keeps cutting does
- * (cuts_many, CUTS_WIN_MS: then the techniques are tried again), and one
- * not running is asked for. Until 2.6.85 such a destination was only left
- * alone for a while: Telegram in Jordan (its own protocol, straight to its
- * addresses, which open and then carry nothing) never reached a Tor that
- * was ready beside it. */
-static void raw_to_fallback(const char *k) {
-  if (!k || !k[0] || !fallback_ok(k)) return;
-  cuts_note(k, CUTS_TO_FB);
-  if (!fallback_alive()) { proxy_ref x = fallback_ref(); proxy_report(&x, "no technique got through", k); }
-}
-
-/* A name it carried, said once while it keeps carrying it (fb_put). */
-static void fallback_tell(const char *host) {
-  char h[256];
-  json_host(h, sizeof(h), host);
-  engine_printf("{\"type\":\"fallback\",\"ok\":1,\"host\":\"%s\"}\n", h);
-}
-
-/* A name it carries already: straight through it, as via_upstream does.
- * 0: carried (or the client gone); -1: it would not carry it, nothing has
- * been said to the client, and the usual way is still open. A name it had
- * not been carrying is said (fallback_tell). again: NULL, or the name to
- * connect to when looking whether it is reachable again. */
-static int via_fallback_for(sock_t client, socks_req *rq, const char *again, int app) {
-  /* The last way out has not reached this name lately: the usual way at
-   * once, instead of waiting out its 45 s again (fbmiss). */
-  if (fbmiss_skip(rq->host) || !public_may(rq, rq->host)) return -1;
-  proxy_ref x = fallback_ref();
-  t_proxy_greeted = 0; t_proxy_gone = 0; t_proxy_said = 0;
-  uint64_t asked_at = now_ms();
-  sock_t up = proxy_open(&x, rq->host, rq->port);
-  if (up == SOCK_INVALID) {
-    /* A miss is the last way out not reaching this name: it said so, or it
-     * gave no answer in its time while it was carrying other names. Not a
-     * Tor that went away under the request (started again over a new
-     * network), nor one still starting (nothing carried yet, or not since
-     * it went away): every name waiting on it then was sent the usual way
-     * for 10 minutes, and when Tor was ready a moment later nothing went
-     * to it (China: TikTok, "even with Tor connected"). */
-    uint64_t ok_at = atomic_load(&g_fb_ok_at);
-    int proven = ok_at && age_ms(asked_at, ok_at) < 10 * 60 * 1000;
-    if (t_proxy_gone) atomic_store(&g_fb_ok_at, 0);
-    else if (t_proxy_greeted && (t_proxy_said || proven)) fbmiss_note(rq->host);
-    fb_drop(rq->host);
-    return -1;
-  }
-  fbmiss_clear(rq->host);
-  if (socks_reply(client, rq, 1) != 0) { sock_close(up); return 0; }
-  if (rq->head && rq->head_len > 0 && sock_send_all(up, (const uint8_t *)rq->head, (size_t)rq->head_len, 0) != 0) { sock_close(up); return 0; }
-  /* A program's own choice says nothing about the name: every other program
-   * goes on reaching it the usual way. */
-  if (!app && fb_put(rq->host)) fallback_tell(rq->host);
-  /* Taken because no address of it could be reached: looked at again later
-   * (bg_search), since a network that was down for a moment looks the same. */
-  if (again) bg_search(rq->host, rq->host, again, rq->port, g_cfg.use_doh, NULL, 0, 0, 0);
-  atomic_fetch_add(&g_stats.fallback, 1);
-  conns_route(t_conn, CONN_TOR);
-  relay(client, up, NULL);
-  sock_close(up);
-  return 0;
-}
-
-static int via_fallback(sock_t client, socks_req *rq, const char *again) {
-  return via_fallback_for(client, rq, again, 0);
-}
-
-/* A program the user sends through Tor (appof.h), whatever it asks for: 0
- * when the last way out carried it. Not ready, that is said (proxy_report),
- * and the usual way goes on meanwhile, as for a name. */
-static int app_via_tor(sock_t client, socks_req *rq) {
-  if (!appof_tor_any() || !g_cfg.fallback_kind || g_cfg.upstream_kind || !rq->host[0] || !upstream_carries(rq->host)) return -1;
-  if (!appof_tor(&t_from)) return -1;
-  return via_fallback_for(client, rq, NULL, 1);
 }
 
 /* ── plain http:// requests on one server connection ─────────────────────
@@ -6837,28 +6125,7 @@ static int handle_one(sock_t client) {
   /* A name the user blocked in the Connections list. */
   if (!ip_literal(rq.host) && conns_blocked(rq.host)) { user_refuse(client, &rq, first, -1); goto done; }
 
-  /* A program the user sends through Tor, all of it. */
-  if (!rq.blockpage && app_via_tor(client, &rq) == 0) goto done;
-
-  /* Only listed names are worked on, and this is not one: out as it is. */
-  if (!rq.blockpage && conns_only_skip(rq.host)) { via_plain(client, &rq); goto done; }
-
-  /* The user's own server carries it (see via_upstream). */
-  if (g_cfg.upstream_kind && upstream_carries(rq.host)) { via_upstream(client, &rq, first); goto done; }
-
-  /* A name the user sends through Tor (the Connections list): the last way
-   * out first, for a site that turns the user's country away itself. Not
-   * running yet, that is said with the name (proxy_report), which starts it
-   * or asks the user, and the usual way goes on meanwhile. */
-  if (!rq.blockpage && fallback_ok(rq.host) && conns_tor(rq.host) && via_fallback(client, &rq, NULL) == 0) goto done;
-
-  /* The last way out carries this name already (see fb_put). */
-  if (!rq.blockpage && fallback_ok(rq.host) && fb_is(rq.host) && via_fallback(client, &rq, NULL) == 0) goto done;
-  /* The network keeps cutting it once open (cuts_many): the last way out
-   * first; not running, it is said and the techniques go on. */
-  if (!rq.blockpage && fallback_ok(rq.host) && cuts_many(rq.host) && via_fallback(client, &rq, NULL) == 0) goto done;
-
-  if (rq.blockpage) {
+  /* Only listed names are worked on, and this is not one: out as it is. */\n  if (!rq.blockpage && conns_only_skip(rq.host)) { via_plain(client, &rq); goto done; }\n\n  /* The user's own server carries it (see via_upstream). */\n  if (g_cfg.upstream_kind && upstream_carries(rq.host)) { via_upstream(client, &rq, first); goto done; }\n\n  if (rq.blockpage) {
     /* The client looked the name up itself and the system's DNS answered with
      * a known block page, so connecting where it asks only shows the block
      * page. The name it meant is in its first payload (the TLS server name, or
@@ -6877,7 +6144,6 @@ static int handle_one(sock_t client) {
       socks_req tr = rq;
       snprintf(tr.host, sizeof(tr.host), "%s", pi0.host);
       tr.answered = 1; tr.head = (char *)first; tr.head_len = flen;
-      if (app_via_tor(client, &tr) == 0) goto done;
     }
     if (pi0.host[0] && !doh_local_name(pi0.host)) {
       up = dial(pi0.host, rq.port, g_cfg.prefer_ipv6, 1, 0, &fam, &di);
@@ -6985,15 +6251,6 @@ static int handle_one(sock_t client) {
         }
       }
     }
-    /* No address of it reachable at all (a site blocked by its addresses):
-     * the last way out, where there is one. Not for a name encrypted DNS
-     * says does not exist: Tor cannot reach it either, and would only be
-     * started for nothing. */
-    if (up == SOCK_INVALID && !rq.blockpage && fallback_ok(rq.host) && !(di.resolved == 0 && doh_no_such_name(rq.host)) && public_may(&rq, rq.host)) {
-      if (fallback_alive()) { if (via_fallback(client, &rq, rq.host) == 0) goto done; }
-      /* Not running: asked for only if the name stays out of reach (BG_ASK_MS). */
-      else bg_start(rq.host, rq.host, rq.host, rq.port, g_cfg.use_doh, NULL, 0, 0, 0, 1);
-    }
     if (up == SOCK_INVALID) {
       /* Told while the app is still connected to us (see RAW_HOLD_MS); not
        * where nobody could look (--auth-file: the tunnel on Android). */
@@ -7030,12 +6287,9 @@ static int handle_one(sock_t client) {
   int told = 0;      /* the connection's fate is already in the log */
   int gave_up = 0;   /* the ladder ended with nothing answered: blocked, or unreachable */
   int race_head = race_head_ms(di.rtt_ms);
-  uint32_t tried = 0;   /* techniques this connection's ladder tried, for bg_search */
+  uint32_t tried = 0;   /* techniques this connection's ladder tried */
   int tried_last = -1;
   int tried_all = 0;    /* ... and it tried every one it had */
-  int site_short = 0;   /* a name whose site the last way out carries: the list quickly (fb_site_is) */
-  int no_address = 0;   /* its addresses stopped taking connections in the middle of the ladder */
-  int hand_over = 0;    /* the ladder gave up in a way that makes the name the last way out's */
 
   if (flen > 0) {
     proto_info pi;
@@ -7119,7 +6373,7 @@ static int handle_one(sock_t client) {
        * keeps to two connections. Not one that rests with no whole pass on
        * record where there is a last way out: that pass is what the last way
        * out waits for (hand_over), so it is made now. */
-      st.L.max = (ex_recent(key) || (cool_is(key) && !fallback_ok(rq.host))) ? LEG_COOL_MAX : LEG_OPEN;
+      st.L.max = (ex_recent(key) || cool_is(key)) ? LEG_COOL_MAX : LEG_OPEN;
       /* Nothing known for the name or its site, and nothing of a silent
        * search to carry on: the technique that opened other sites on this
        * network, if one did, is raced against the untouched request (see
@@ -7170,9 +6424,6 @@ static int handle_one(sock_t client) {
         if (learned >= 0 && ncand < ATT_MAX) cand[ncand++] = ATT_PLAIN;
       }
 
-      /* Another name of a site the last way out carries: the whole list,
-       * quickly (see fb_site_is). */
-      site_short = watch_tls && fallback_ok(rq.host) && fb_site_is(key) && fallback_alive();
       uint64_t ladder_t0 = now_ms();
       st.t0 = ladder_t0;
       uint64_t deadline = ladder_t0 + ATT_BUDGET_MS;
@@ -7204,7 +6455,6 @@ static int handle_one(sock_t client) {
         int head = st.race && a == 0;
         int wait_ms = c == ATT_PLAIN ? (head ? race_head : VERIFY_PLAIN_MS)
                     : (st.silent && !st.saw_refusal) ? VERIFY_SILENT_MS : VERIFY_DESYNC_MS;
-        if (site_short && a == 0 && !head && c == ATT_PLAIN) wait_ms = race_head;
         int hurry = 0;
         /* A record split handed down from another name of the site: many
          * servers acknowledge one and never answer (every Microsoft sign-in,
@@ -7220,7 +6470,7 @@ static int handle_one(sock_t client) {
         /* In a batch: only its last attempt waits, for all of them. */
         int mid = 0;
         if (burst) {
-          mid = ++in_batch < (site_short ? BURST_SITE : BURST_BATCH) && a + 1 < ncand;
+          mid = ++in_batch < BURST_BATCH && a + 1 < ncand;
           if (mid) wait_ms = BURST_GAP_MS; else { in_batch = 0; wait_ms = VERIFY_SILENT_MS; }
         }
         leg cur = { SOCK_INVALID, fam, 0, 0, c, a, 0 };
@@ -7259,7 +6509,7 @@ static int handle_one(sock_t client) {
             if (cur.s == SOCK_INVALID && !di.cut) {
               /* Refused at every address, or silent there for a full try. */
               report_unreachable(dial_host, rq.port, &di);
-              told = 1; gave_up = 1; no_address = 1;
+              told = 1; gave_up = 1;
               break;
             }
             t = now_ms();
@@ -7346,7 +6596,6 @@ static int handle_one(sock_t client) {
           if (r == ATT_SILENT && !head) {
             if (a == 0 && st.opened_learned && watch_tls) { st.first_failed = 1; st.hurried = hurry; }
             if (hurry) one_record_first(cand + a + 1, ncand - a - 1);
-            if (site_short && a == 0) st.silent++;   /* its site is known to be dropped: one silence is enough */
             if (++st.silent >= 2 && !st.saw_refusal && !watch_tls && !st.dropped) {
               /* Twice now the far end simply said nothing to a plain HTTP
                * request, and nothing has ever been refused. That is a slow
@@ -7365,7 +6614,6 @@ static int handle_one(sock_t client) {
           }
           /* The raced untouched request of a name whose site the last way
            * out carries: that silence is enough too. */
-          if (r == ATT_SILENT && head && site_short && st.silent < 2) st.silent = 2;
           /* A network that drops without a word: the rest of the list at
            * once (BURST_BATCH). Not for a name that rests (COOL_MS). */
           if (r == ATT_SILENT && !burst && !follows && st.silent >= 2 && (watch_tls || st.dropped || st.saw_refusal)
@@ -7401,7 +6649,7 @@ static int handle_one(sock_t client) {
             burst = 1;
             st.L.max = LEG_MAX;
             int rest = ncand - (a + 1);
-            int per = site_short ? BURST_SITE : BURST_BATCH;
+            int per = BURST_BATCH;
             uint64_t need = (uint64_t)((rest + per - 1) / per) * VERIFY_SILENT_MS
                           + (uint64_t)rest * (uint64_t)(BURST_GAP_MS + 2 * di.rtt_ms + 20) + ATT_MIN_LEFT_MS + 500;
             uint64_t t = now_ms();
@@ -7437,10 +6685,6 @@ static int handle_one(sock_t client) {
         char site[256];
         if (gave_up && last_preset >= 0 && site_key(key, site, sizeof(site))) rs_put(site, (last_preset + 1) % np, !watch_tls);
       }
-      /* The last way out's only when the whole list was tried: by this ladder,
-       * or by one before it not long ago (a name that rests does not walk it
-       * again); or when its addresses stopped answering. */
-      hand_over = gave_up && (tried_all || no_address || ex_recent(key));
       /* Nothing answered: for a while, its next ladders keep fewer connections
        * open (see COOL_MS). One that answers late, in the race below, ends
        * that again. */
@@ -7449,7 +6693,7 @@ static int handle_one(sock_t client) {
       int pick = win;   /* the connection to relay */
       if (win < 0 && st.L.n > 0) {
         const char *fbt = (ip_literal(rq.host) && cut_key[0]) ? cut_key : rq.host;
-        uint64_t race_ms = gave_up && hand_over && fallback_ok(rq.host) && fallback_ok(fbt) && fallback_alive() ? RACE_FB_MS : RACE_MAX_MS;
+        uint64_t race_ms = RACE_MAX_MS;
         int rr = race_legs(&st, client, rbuf, RELAY_BUF, &rlen, &win, first, &flen, race_ms);
         if (rr == 1) pick = win;
         else if (rr == 2) pick = 0;   /* the oldest: on a fresh ladder, the untouched request */
@@ -7500,41 +6744,10 @@ static int handle_one(sock_t client) {
     }
   }
 
-  /* Every technique tried and nothing answered (hand_over): the same request
-   * through the last way out, where there is one; the name then goes
-   * straight there for a while (see fb_put). The connection kept in case the
-   * site answers late is let go: the last way out is the better bet by now.
-   * A ladder that only ran out of time is not that: its connections are
-   * listened to as before there was a last way out, and the name's next
-   * ladder carries on down the list. */
-  if (gave_up && hand_over && rlen == 0 && flen > 0) {
-    const char *target = (ip_literal(rq.host) && cut_key[0]) ? cut_key : rq.host;
-    if (fallback_ok(rq.host) && fallback_ok(target) && public_may(&rq, target)) {
-      proxy_ref x = fallback_ref();
-      sock_t fb = proxy_open(&x, target, rq.port);
-      if (fb != SOCK_INVALID && sock_send_all(fb, first, (size_t)flen, 0) == 0) {
-        if (up != SOCK_INVALID) sock_close(up);
-        up = fb; fam = 0;
-        if (fb_put(target)) fallback_tell(target);
-        /* The rest of the list, behind it. */
-        bg_search(target, cut_key[0] ? cut_key : target, dial_host, rq.port, dial_doh, first, flen, tried,
-                  tried_last >= 0 ? (tried_last + 1) % strategy_preset_count() : 0);
-        atomic_fetch_add(&g_stats.fallback, 1);
-        conns_route(t_conn, CONN_TOR);
-        used_cand = ATT_PLAIN;
-        /* Not this engine's techniques at work: nothing to learn from it. */
-        cut_key[0] = 0; watch_tls = 0; raw_done = 1; waiting = 0; gave_up = 0;
-        atomic_fetch_add(&g_stats.bytes_up, (uint64_t)flen);
-      } else if (fb != SOCK_INVALID) {
-        sock_close(fb);
-      }
-    }
-  }
-
   /* The CDN's copy the network's DNS gave got nowhere: not again for a while. */
   if (cdn_near && (up == SOCK_INVALID || gave_up)) near_failed(rq.host);
   if (up == SOCK_INVALID) goto done;
-  /* How it went out, for the Connections list (Tor is said where it is used).
+  /* How it went out, for the Connections list.
    * A technique fixed with --strategy goes to every site alike: that says
    * nothing about this one, and the app counts "technique" as a site opened. */
   if (used_cand >= 0) conns_route(t_conn, CONN_TECHNIQUE);
@@ -7663,10 +6876,6 @@ static void engine_init_once(void) {
   mutex_init(&g_fambad_mx);
   mutex_init(&g_up_relay_mx);
   mutex_init(&g_cool_mx);
-  mutex_init(&g_fb_mx);
-  mutex_init(&g_cuts_mx);
-  mutex_init(&g_fbmiss_mx);
-  mutex_init(&g_bg_mx);
   conns_init();
   mutex_init(&g_seen_mx);
   mutex_init(&g_raw_mx);
@@ -7715,39 +6924,6 @@ static void dns_way_forget(void) {
   atomic_store(&g_dns_said, 0); atomic_store(&g_dns_first, 0);
 }
 
-/* The names the last way out carried, forgotten (FALLBACK-FORGET): the app
- * says so when something better than Tor is there now (Advanced mode came
- * on), so their next connections walk the ladder again before Tor. Tor is
- * the last of all ways, never the habit of a name. */
-void engine_fallback_forget(void) {
-  mutex_lock(&g_fb_mx);
-  memset(g_fb, 0, sizeof(g_fb));
-  mutex_unlock(&g_fb_mx);
-  cuts_forget();
-  fbmiss_forget();
-  ex_forget();
-}
-
-/* UNTOR: the name and every name under it leave the last way out's list
- * too, so their next connections take the usual way at once. */
-void engine_fallback_drop(const char *name) {
-  char n[256];
-  size_t nl = 0;
-  while (name && *name == ' ') name++;
-  for (; name && name[nl] && nl + 1 < sizeof(n); nl++) n[nl] = (char)tolower((unsigned char)name[nl]);
-  n[nl] = 0;
-  if (!nl) return;
-  mutex_lock(&g_fb_mx);
-  for (int i = 0; i < FB_SLOTS; i++) {
-    /* A range (UNTOR address/bits): the addresses in it it carried. */
-    if (strchr(n, '/')) { if (g_fb[i].host[0] && conns_in_range(n, g_fb[i].host)) memset(&g_fb[i], 0, sizeof(g_fb[i])); continue; }
-    size_t hl = strlen(g_fb[i].host);
-    if (hl < nl || strcmp(g_fb[i].host + hl - nl, n) != 0) continue;
-    if (hl == nl || g_fb[i].host[hl - nl - 1] == '.') memset(&g_fb[i], 0, sizeof(g_fb[i]));
-  }
-  mutex_unlock(&g_fb_mx);
-}
-
 /* Everything an engine has learned about hosts and resolvers: a start is a
  * fresh engine, as a new process was (the app sends back what it keeps
  * itself, see LEARN). In a process that has just started it is all empty
@@ -7767,18 +6943,12 @@ static void engine_forget(void) {
   memset(g_ex, 0, sizeof(g_ex));
   memset(g_burst, 0, sizeof(g_burst));
   mutex_unlock(&g_cool_mx);
-  mutex_lock(&g_fb_mx);
-  memset(g_fb, 0, sizeof(g_fb));
-  mutex_unlock(&g_fb_mx);
-  cuts_forget();
-  fbmiss_forget();
   dns_way_forget();
   /* The list by name and the user's blocks: the app gives its blocks again
    * after every start. */
   conns_forget();
   conns_block_clear();
   appof_forget();
-  atomic_store(&g_fb_ok_at, 0);
   mutex_lock(&g_win_mx);
   memset(g_win, 0, sizeof(g_win));
   mutex_unlock(&g_win_mx);
@@ -7849,7 +7019,6 @@ int engine_start(const engine_config *cfg) {
   atomic_store(&g_stats.http_seen, 0);
   atomic_store(&g_stats.probe_success, 0);
   atomic_store(&g_stats.probe_fail, 0);
-  atomic_store(&g_stats.fallback, 0);
   atomic_store(&g_stats.udp_in, 0);
   doh_init(cfg->doh_host, cfg->doh_ip);
   engine_forget();

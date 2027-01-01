@@ -17,9 +17,7 @@
 #endif
 
 static mutex_t g_mx;
-static atomic_int g_ready, g_npick;
-static atomic_uint g_gen;
-static char g_pick[APPOF_MAX][APPOF_KEY];
+static atomic_int g_ready;
 static _Atomic(appof_lookup) g_lookup;
 static atomic_long g_self;
 
@@ -70,61 +68,12 @@ static int key_of(char *out, const char *in) {
   return n ? 0 : -1;
 }
 
-static int picked(const char *key) {   /* under the lock */
-  int n = atomic_load(&g_npick);
-  for (int i = 0; i < n; i++) if (!strcmp(g_pick[i], key)) return i;
-  return -1;
-}
-
-int appof_tor_add(const char *key) {
-  char k[APPOF_KEY];
-  if (key_of(k, key) != 0) return -1;
-  ready();
-  int r = 0;
-  mutex_lock(&g_mx);
-  int n = atomic_load(&g_npick);
-  if (picked(k) < 0) {
-    if (n < APPOF_MAX) { memcpy(g_pick[n], k, sizeof(k)); atomic_store(&g_npick, n + 1); r = 1; }
-    else r = -1;
-  }
-  atomic_fetch_add(&g_gen, 1);
-  mutex_unlock(&g_mx);
-  return r;
-}
-
-int appof_tor_del(const char *key) {
-  char k[APPOF_KEY];
-  if (key_of(k, key) != 0) return 0;
-  ready();
-  mutex_lock(&g_mx);
-  int i = picked(k), n = atomic_load(&g_npick);
-  if (i >= 0) {
-    if (i != n - 1) memcpy(g_pick[i], g_pick[n - 1], APPOF_KEY);
-    atomic_store(&g_npick, n - 1);
-  }
-  atomic_fetch_add(&g_gen, 1);
-  mutex_unlock(&g_mx);
-  return i >= 0;
-}
-
-void appof_tor_clear(void) {
-  ready();
-  mutex_lock(&g_mx);
-  atomic_store(&g_npick, 0);
-  atomic_fetch_add(&g_gen, 1);
-  mutex_unlock(&g_mx);
-}
-
-int appof_tor_any(void) { return atomic_load(&g_npick) > 0; }
-unsigned appof_gen(void) { return atomic_load(&g_gen); }
 void appof_set_lookup(appof_lookup fn) { atomic_store(&g_lookup, fn); }
 void appof_self(long pid) { atomic_store(&g_self, pid); }
 
 void appof_forget(void) {
   ready();
   mutex_lock(&g_mx);
-  atomic_store(&g_npick, 0);
-  atomic_fetch_add(&g_gen, 1);
   memset(g_seen, 0, sizeof(g_seen));
   mutex_unlock(&g_mx);
 }
@@ -535,17 +484,6 @@ static void keys_of(const app_flow *f, int n, char (*key)[APPOF_KEY]) {
 #endif
 }
 
-int appof_tor(const app_flow *f) {
-  if (!f->set || !appof_tor_any()) return 0;
-  char key[1][APPOF_KEY];
-  keys_of(f, 1, key);
-  if (!key[0][0]) return 0;
-  mutex_lock(&g_mx);
-  int yes = picked(key[0]) >= 0;
-  mutex_unlock(&g_mx);
-  return yes;
-}
-
 void appof_whose(const app_flow *f, int n, const char *key, uint8_t *mine) {
   char k[APPOF_KEY];
   memset(mine, 0, (size_t)n);
@@ -628,7 +566,7 @@ void appof_emit(const app_flow *f, int *app, int n) {
     char k[APPOF_KEY * 2], nm[APPOF_KEY * 2];
     quoted(g_seen[i].key, k, sizeof(k));
     quoted(g_seen[i].name, nm, sizeof(nm));
-    engine_printf("{\"type\":\"app\",\"key\":\"%s\",\"name\":\"%s\",\"open\":%d,\"tor\":%d}\n", k, nm, g_seen[i].open, picked(g_seen[i].key) >= 0);
+    engine_printf("{\"type\":\"app\",\"key\":\"%s\",\"name\":\"%s\",\"open\":%d}\n", k, nm, g_seen[i].open);
     count++;
   }
   mutex_unlock(&g_mx);
