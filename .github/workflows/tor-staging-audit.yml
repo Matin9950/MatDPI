@@ -23,6 +23,5 @@ jobs:
           ref: work/source-import-tor-cleanup
       - name: Validate audit script syntax
         run: bash -n scripts/tor-remnants.sh
-      - name: Audit staged Android and native source (Tor cleanup pending)
-        continue-on-error: true
+      - name: Enforce Tor-remnant audit
         run: bash scripts/tor-remnants.sh android core
