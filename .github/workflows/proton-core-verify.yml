@@ -8,6 +8,13 @@ on:
       - 'third_party/proton-protun/**'
       - '.gitmodules'
       - '.github/workflows/proton-core-verify.yml'
+      - 'android/scripts/build-proton-sdk.*'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/java/me/codeshare/shroudly/Proton*.kt'
+      - 'android/app/src/main/java/me/codeshare/shroudly/SettingsActivity.kt'
+      - 'android/app/src/main/res/values/strings.xml'
+      - 'android/app/src/main/res/values-fa/strings.xml'
+      - 'android/app/src/test/java/me/codeshare/shroudly/Proton*Test.kt'
   pull_request:
     paths:
       - 'third_party/proton-protun/**'
