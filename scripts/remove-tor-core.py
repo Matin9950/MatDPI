@@ -277,20 +277,40 @@ s = replace_once(
 )
 s = remove_between(
     s,
+    "/* When the last way out last carried a connection",
+    "static void proxy_report(",
+    "engine fallback health checks",
+)
+s = replace_between(
+    s,
     "static void proxy_report(",
     "/* Set by proxy_open once the server greeted us",
-    "engine fallback-aware proxy reporter",
+    """static void proxy_report(const proxy_ref *x, const char *why, const char *host) {
+  static atomic_uint_fast64_t last = 0;
+  uint64_t t = now_ms(), prev = atomic_load(&last);
+  if (prev && t - prev < 30000) return;
+  atomic_store(&last, t);
+  (void)x; (void)host;
+  engine_printf("{\\"type\\":\\"upstream\\",\\"ok\\":0,\\"why\\":\\"%s\\"}\\n", why);
+}
+
+/* SOCKS5's greeting on s,""",
+    "upstream-only proxy reporter",
 )
-s = remove_between(
-    s,
-    "/* Set by proxy_open once the server greeted us",
-    "/* SOCKS5's greeting on s,",
-    "engine Tor proxy thread-local flags",
-)
+# The old fallback-only thread-local state has now disappeared with its block.
 s = replace_once(s, "  t_proxy_greeted = 1;\n", "", "proxy greeting Tor flag")
 s = replace_once(s, "    if (b[1] != 0) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (b[1] != 0) { sock_close(s); return SOCK_INVALID; }", "proxy site rejection Tor flag")
 s = replace_once(s, "    if (code != 200) { t_proxy_said = 1; sock_close(s); return SOCK_INVALID; }", "    if (code != 200) { sock_close(s); return SOCK_INVALID; }", "HTTP proxy rejection Tor flag")
 s = replace_once(s, "  int wait_ms = x->fallback ? 45000 : 15000;", "  int wait_ms = 15000;", "upstream connect timeout")
+s = remove_line(s, "  uint64_t t0 = now_ms();", "fallback proxy timing")
+s = replace_once(s, "  /* Tor through bridges takes longer to reach a site than a server of the", "  /* The configured upstream proxy has a bounded response time. */\\n  /* Tor through bridges takes longer to reach a site than a server of the", "temporary proxy comment marker") if False else s
+s = replace_once(
+    s,
+    "  /* Tor through bridges takes longer to reach a site than a server of the\\n   * user's own (Russia: webtunnel or meek, a new circuit): 15 s cut it off,\\n   * every time, and nothing went through it. */\\n",
+    "  /* The configured upstream proxy has a bounded response time. */\\n",
+    "proxy timeout documentation",
+)
+
 s = replace_once(s, "  if (x->fallback) atomic_store(&g_fb_ok_at, now_ms());\n", "", "fallback proxy health")
 s = re.sub(r"(?m)^\s*if \(greeted && age_ms\(now_ms\(\), t0\) \+ 2000 < \(uint64_t\)wait_ms\) t_proxy_gone = 1;\n", "", s, count=1)
 s = replace_once(
@@ -331,7 +351,7 @@ s = remove_line(s, "static void raw_to_fallback(const char *k);", "raw fallback 
 s = remove_line(s, "    raw_to_fallback(k);", "raw fallback call")
 s = remove_between(
     s,
-    "#define BG_MAX      6",
+    "/* ── the search goes on behind the last way out",
     "/* ── the last way out (--fallback-file)",
     "engine background fallback search",
 )
@@ -341,6 +361,12 @@ s = remove_between(
     "/* ── plain http:// requests on one server connection",
     "engine fallback routing and miss-state implementation",
 )
+s = remove_between(
+    s,
+    "/* The same for the last way out:",
+    "static void via_upstream(",
+    "fallback public-target policy",
+) if "/* The same for the last way out:" in s else s
 
 # Remove early per-app and per-domain Tor routing. The user's own upstream
 # path immediately above these branches is intentionally retained.
@@ -367,6 +393,24 @@ s = remove_between(
     "    if (up == SOCK_INVALID) {",
     "late fallback retry after dial failure",
 )
+
+# report()'s cut counters and blocked-site acceleration belonged only to
+# the removed last-resort Tor route. Ordinary event JSON reporting remains.
+s = remove_between(
+    s,
+    "  /* Counted toward the last way out only while the site works nowhere",
+    "  char h[256];",
+    "engine report fallback/cut counters",
+)
+
+# Remove public-only fallback retry comments and code while preserving the
+# normal DNS/alternate-address logic and final unreachable reporting.
+s = replace_once(
+    s,
+    "  /* The same wait where the last way out (--fallback-file) is there and has\\n * carried something lately: the better bet by then. */\\n#define RACE_FB_MS  3000\\n",
+    "",
+    "fallback race comment",
+) if "  /* The same wait where the last way out (--fallback-file) is there and has\\n * carried something lately: the better bet by then. */\\n#define RACE_FB_MS  3000\\n" in s else s
 
 # Remove Tor-specific hooks from the normal ladder; keep the DPI ladder itself.
 s = re.sub(r'(?m)^\s*if \(strcmp\(ev, "blocked"\) == 0 && g_cfg\.fallback_kind && !g_cfg\.upstream_kind && fb_site_is\(host\)\) cuts_note\(host, CUT_W_SURE\);\n', "", s)
