@@ -15,11 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate audit script syntax
+        run: bash -n scripts/tor-remnants.sh
       - name: Audit Android source for Tor remnants
         shell: bash
         run: |
           if [ -d android ]; then
             bash scripts/tor-remnants.sh android
           else
-            echo "Android source not imported yet; audit is intentionally deferred."
+            echo "Android source is not imported yet; runtime/source audit remains deferred."
           fi
