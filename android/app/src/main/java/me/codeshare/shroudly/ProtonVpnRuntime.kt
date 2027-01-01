@@ -55,7 +55,12 @@ object ProtonVpnRuntime {
         synchronized(this) {
             core?.let { return it.connectionManager }
             val app = context.applicationContext
-            val logger = Logger { _, message -> Log.i("MatDPI.Proton", message) }
+            val logger = Logger { _, message ->
+                // Proton diagnostics may contain WireGuard key material. Redact
+                // canonical 32-byte Base64 keys before forwarding to logcat.
+                val safeMessage = message.replace(Regex("[A-Za-z0-9+/]{43}="), "[redacted-key]")
+                Log.i("MatDPI.Proton", safeMessage)
+            }
             val created = ProtonVpnCore.create(
                 context = app,
                 logger = logger,
