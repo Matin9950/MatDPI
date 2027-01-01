@@ -82,7 +82,12 @@ object ProtonVpnRuntime {
 
     fun connect(context: Context, onError: (String) -> Unit = {}) {
         val app = context.applicationContext
-        val raw = ProtonWireGuardProfile.read(app)
+        val raw = try {
+            ProtonWireGuardProfile.read(app)
+        } catch (e: Exception) {
+            onError(e.message ?: app.getString(R.string.protonError))
+            return
+        }
         if (raw.isNullOrBlank()) {
             onError(app.getString(R.string.protonProfileAdd))
             return
@@ -128,8 +133,8 @@ object ProtonVpnRuntime {
     private fun reconnectSaved(context: Context, manager: ProtonVpnConnectionManager, force: Boolean = false) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!force && !prefs.getBoolean(WANTED, false)) return
-        val raw = ProtonWireGuardProfile.read(context) ?: return
         try {
+            val raw = ProtonWireGuardProfile.read(context) ?: return
             manager.connect(ProtonWireGuardProfile.parse(raw).toInitialConfig())
             prefs.edit().putBoolean(WANTED, true).apply()
         } catch (e: Exception) {
