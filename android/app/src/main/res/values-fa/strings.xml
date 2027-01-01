@@ -391,11 +391,11 @@
     <string name="protonProfileTitle">پروتون VPN · وایرگارد</string>
     <string name="protonProfileAdd">افزودن کانفیگ وایرگارد پروتون</string>
     <string name="protonProfileSaved">کانفیگ پروتون ذخیره شده · برای ویرایش لمس کنید</string>
-    <string name="protonProfileDesc">تمام متن فایل ‎.conf‎ وایرگارد را وارد کنید. کلید خصوصی با Android Keystore رمزگذاری می‌شود. ذخیره کانفیگ به‌معنای فعال‌شدن اتصال پروتون نیست.</string>
+    <string name="protonProfileDesc">تمام متن فایل ‎.conf‎ وایرگارد را وارد کنید. کلید خصوصی با Android Keystore رمزگذاری می‌شود. پس از ذخیره، دکمه اتصال را بزنید. این پروفایل از WireGuard UDP استفاده می‌کند، نه Stealth.</string>
     <string name="protonProfileSave">اعتبارسنجی و ذخیره</string>
     <string name="protonProfileRemove">حذف کانفیگ</string>
     <string name="protonProfileRemoveConfirm">کانفیگ ذخیره‌شده پروتون از این دستگاه حذف شود؟</string>
-    <string name="protonProfileStored">کانفیگ به‌صورت امن ذخیره شد (%1$s). اتصال هنوز فعال نیست.</string>
+    <string name="protonProfileStored">کانفیگ به‌صورت امن ذخیره شد (%1$s).</string>
     <string name="protonProfileInvalid">ساختار کانفیگ وایرگارد معتبر نیست.</string>
     <string name="protonConnect">اتصال با پروتون‌وی‌پی‌ان</string>
     <string name="protonDisconnect">قطع اتصال پروتون‌وی‌پی‌ان</string>
@@ -403,4 +403,9 @@
     <string name="protonConnected">پروتون‌وی‌پی‌ان متصل است</string>
     <string name="protonDisconnected">پروتون‌وی‌پی‌ان قطع است</string>
     <string name="protonError">اتصال پروتون‌وی‌پی‌ان شروع نشد؛ پروفایل و مجوز VPN را بررسی کن.</string>
+    <string name="protonErrorRevoked">اندروید یا یک برنامه VPN دیگر اتصال را متوقف کرده است.</string>
+    <string name="protonErrorPermission">مجوز VPN اندروید فعال نیست. دوباره اتصال را بزن و درخواست را تأیید کن.</string>
+    <string name="protonErrorMultiUser">اندروید نتوانست VPN را برای این نمایه کاربری فعال کند؛ تنظیمات نمایه کاری یا Dual Messenger را بررسی کن.</string>
+    <string name="protonErrorService">خطای سرویس پروتون: %1$s</string>
+    <string name="protonErrorTun">خطای تونل پروتون: %1$s</string>
 </resources>

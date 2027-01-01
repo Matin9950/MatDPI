@@ -60,6 +60,7 @@ class SettingsActivity : Activity() {
     private val protonUiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var protonStateJob: Job? = null
     private var protonConnectRow: TextView? = null
+    private var protonStatusRow: TextView? = null
 
     private companion object {
         // How long Advanced takes to unfold or fold.
@@ -827,16 +828,44 @@ class SettingsActivity : Activity() {
         }
         protonConnectRow = connect
         card.addView(connect, index + 3)
+        val status = TextView(this).apply {
+            text = getString(R.string.protonDisconnected)
+            textSize = 12f
+            setTextColor(getColor(R.color.text_dim))
+            setPadding(anchor.paddingLeft, 0, anchor.paddingRight, anchor.paddingBottom / 2)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        protonStatusRow = status
+        card.addView(status, index + 4)
     }
 
     private fun observeProtonConnection() {
         protonStateJob = protonUiScope.launch {
             ProtonVpnRuntime.connectionManager(this@SettingsActivity).state.collect { state ->
-                protonConnectRow?.text = when (state.connectionState) {
+                val connection = state.connectionState
+                protonConnectRow?.text = when (connection) {
                     is VpnConnectionState.Connected -> getString(R.string.protonDisconnect)
                     is VpnConnectionState.Connecting, is VpnConnectionState.ConnectingToLocalAgent -> getString(R.string.protonConnecting)
                     is VpnConnectionState.Disconnected -> getString(R.string.protonConnect)
                     VpnConnectionState.Loading -> getString(R.string.protonConnecting)
+                }
+                protonStatusRow?.text = when (connection) {
+                    is VpnConnectionState.Connected -> getString(R.string.protonConnected)
+                    is VpnConnectionState.Connecting, is VpnConnectionState.ConnectingToLocalAgent ->
+                        getString(R.string.protonConnecting)
+                    VpnConnectionState.Loading -> getString(R.string.protonConnecting)
+                    is VpnConnectionState.Disconnected -> when (val error = connection.error) {
+                        null -> getString(R.string.protonDisconnected)
+                        me.proton.vpn.core.api.VpnDisconnectError.ServiceRevoked -> getString(R.string.protonErrorRevoked)
+                        me.proton.vpn.core.api.VpnDisconnectError.VpnPermissionMissing -> getString(R.string.protonErrorPermission)
+                        me.proton.vpn.core.api.VpnDisconnectError.InteractAcrossUsers -> getString(R.string.protonErrorMultiUser)
+                        is me.proton.vpn.core.api.VpnDisconnectError.ServiceError ->
+                            getString(R.string.protonErrorService, error.message)
+                        is me.proton.vpn.core.api.VpnDisconnectError.TunInterfaceError ->
+                            getString(R.string.protonErrorTun, error.message ?: getString(R.string.protonError))
+                        is me.proton.vpn.core.api.VpnDisconnectError.AppError ->
+                            getString(R.string.protonErrorService, error.e.message ?: getString(R.string.protonError))
+                    }
                 }
             }
         }

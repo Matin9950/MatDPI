@@ -391,11 +391,11 @@
     <string name="protonProfileTitle">Proton VPN · WireGuard</string>
     <string name="protonProfileAdd">Add Proton WireGuard configuration</string>
     <string name="protonProfileSaved">Proton WireGuard profile saved · tap to edit</string>
-    <string name="protonProfileDesc">Paste the complete WireGuard .conf contents. The private key is encrypted with Android Keystore. Saving the profile does not connect Proton yet.</string>
+    <string name="protonProfileDesc">Paste the complete WireGuard .conf contents. The private key is encrypted with Android Keystore. Save the profile, then tap Connect. This profile uses WireGuard UDP, not Stealth.</string>
     <string name="protonProfileSave">Validate and save</string>
     <string name="protonProfileRemove">Remove profile</string>
     <string name="protonProfileRemoveConfirm">Remove the saved Proton WireGuard profile from this device?</string>
-    <string name="protonProfileStored">Profile securely saved (%1$s). Connection is not enabled yet.</string>
+    <string name="protonProfileStored">Profile securely saved (%1$s).</string>
     <string name="protonProfileInvalid">The WireGuard configuration is invalid.</string>
     <string name="protonConnect">Connect with Proton VPN</string>
     <string name="protonDisconnect">Disconnect Proton VPN</string>
@@ -403,4 +403,9 @@
     <string name="protonConnected">Proton VPN connected</string>
     <string name="protonDisconnected">Proton VPN disconnected</string>
     <string name="protonError">Could not start Proton VPN. Check the profile and VPN permission.</string>
+    <string name="protonErrorRevoked">The VPN was stopped by Android or another VPN app.</string>
+    <string name="protonErrorPermission">Android VPN permission is missing. Tap Connect and approve the request.</string>
+    <string name="protonErrorMultiUser">Android could not establish the VPN for this user profile. Check work profile or Dual Messenger settings.</string>
+    <string name="protonErrorService">Proton service error: %1$s</string>
+    <string name="protonErrorTun">Proton tunnel error: %1$s</string>
 </resources>
