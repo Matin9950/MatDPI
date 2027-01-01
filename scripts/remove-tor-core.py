@@ -470,8 +470,10 @@ scan_keys = ["appof_h", "appof_c", "conns_h", "conns_c", "engine_h", "engine_c",
 leftovers = []
 for key in scan_keys:
     for pat in runtime_patterns:
-        if re.search(pat, updated[key], flags=re.I):
-            leftovers.append(f"{key}: {pat}")
+        for match in re.finditer(pat, updated[key], flags=re.I):
+            line_no = updated[key].count("\\n", 0, match.start()) + 1
+            line_text = updated[key].splitlines()[line_no - 1].strip()
+            leftovers.append(f"{key}:{line_no}: {line_text}")
 if leftovers:
     raise RuntimeError("Tor runtime references remain:\n" + "\n".join(leftovers))
 
