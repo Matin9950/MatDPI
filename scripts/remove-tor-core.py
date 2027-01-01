@@ -88,6 +88,7 @@ s = """/*
  * owner, while routing policy is handled independently.
  */
 """ + s
+if "appof_tor" in s or "APP-TOR" in s:
     raise RuntimeError("appof.h: Tor API/protocol text remains")
 updated["appof_h"] = s
 
