@@ -387,4 +387,14 @@
     <string name="whatsNewTitle">تازه‌های نسخهٔ {version}</string>
     <string name="youAreIn">شما اینجا هستید</string>
     <string name="yourOwnIp">نشانی خودتان</string>
+
+    <string name="protonProfileTitle">پروتون VPN · وایرگارد</string>
+    <string name="protonProfileAdd">افزودن کانفیگ وایرگارد پروتون</string>
+    <string name="protonProfileSaved">کانفیگ پروتون ذخیره شده · برای ویرایش لمس کنید</string>
+    <string name="protonProfileDesc">تمام متن فایل ‎.conf‎ وایرگارد را وارد کنید. کلید خصوصی با Android Keystore رمزگذاری می‌شود. ذخیره کانفیگ به‌معنای فعال‌شدن اتصال پروتون نیست.</string>
+    <string name="protonProfileSave">اعتبارسنجی و ذخیره</string>
+    <string name="protonProfileRemove">حذف کانفیگ</string>
+    <string name="protonProfileRemoveConfirm">کانفیگ ذخیره‌شده پروتون از این دستگاه حذف شود؟</string>
+    <string name="protonProfileStored">کانفیگ به‌صورت امن ذخیره شد (%1$s). اتصال هنوز فعال نیست.</string>
+    <string name="protonProfileInvalid">ساختار کانفیگ وایرگارد معتبر نیست.</string>
 </resources>

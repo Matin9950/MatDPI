@@ -387,4 +387,14 @@
     <string name="whatsNewTitle">What\'s new in {version}</string>
     <string name="youAreIn">You are here</string>
     <string name="yourOwnIp">Your own address</string>
+
+    <string name="protonProfileTitle">Proton VPN · WireGuard</string>
+    <string name="protonProfileAdd">Add Proton WireGuard configuration</string>
+    <string name="protonProfileSaved">Proton WireGuard profile saved · tap to edit</string>
+    <string name="protonProfileDesc">Paste the complete WireGuard .conf contents. The private key is encrypted with Android Keystore. Saving the profile does not connect Proton yet.</string>
+    <string name="protonProfileSave">Validate and save</string>
+    <string name="protonProfileRemove">Remove profile</string>
+    <string name="protonProfileRemoveConfirm">Remove the saved Proton WireGuard profile from this device?</string>
+    <string name="protonProfileStored">Profile securely saved (%1$s). Connection is not enabled yet.</string>
+    <string name="protonProfileInvalid">The WireGuard configuration is invalid.</string>
 </resources>

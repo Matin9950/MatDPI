@@ -153,6 +153,7 @@ class SettingsActivity : Activity() {
         showDns()
         findViewById<TextView>(R.id.ownServer).setOnClickListener { pickOwnServer() }
         showOwnServer()
+        addProtonProfileRow()
 
         // QUIC and IPv6 off (#59): the engine again with its options.
         findViewById<Switch>(R.id.quicOff).apply {
@@ -766,6 +767,83 @@ class SettingsActivity : Activity() {
 
     /* The row (under "Your own server"): the one in use, never its password,
      * or that there is none. */
+
+    private fun addProtonProfileRow() {
+        val anchor = findViewById<TextView>(R.id.ownServer)
+        val card = anchor.parent as? LinearLayout ?: return
+        val row = TextView(this).apply {
+            text = getString(if (ProtonWireGuardProfile.isConfigured(this@SettingsActivity)) R.string.protonProfileSaved else R.string.protonProfileAdd)
+            textSize = 15f
+            setTextColor(getColor(R.color.text))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setPadding(anchor.paddingLeft, anchor.paddingTop, anchor.paddingRight, anchor.paddingBottom)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.row_lock, 0, 0, 0)
+            compoundDrawablePadding = (14 * resources.displayMetrics.density).toInt()
+            setOnClickListener { editProtonProfile() }
+        }
+        val divider = View(this).apply {
+            setBackgroundColor(getColor(R.color.divider))
+            layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.density).toInt().coerceAtLeast(1))
+        }
+        val index = card.indexOfChild(anchor)
+        card.addView(divider, index + 1)
+        card.addView(row, index + 2)
+    }
+
+    private fun editProtonProfile() {
+        val input = EditText(this).apply {
+            minLines = 8
+            maxLines = 14
+            typeface = Typeface.MONOSPACE
+            textDirection = View.TEXT_DIRECTION_LTR
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            setText(ProtonWireGuardProfile.read(this@SettingsActivity).orEmpty())
+            hint = "[Interface]\\nPrivateKey = …\\nAddress = …\\nDNS = …\\n\\n[Peer]\\nPublicKey = …\\nAllowedIPs = …\\nEndpoint = …"
+        }
+        val description = TextView(this).apply {
+            text = getString(R.string.protonProfileDesc)
+            textSize = 13f
+            setTextColor(getColor(R.color.text_dim))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(description)
+            addView(input)
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.protonProfileTitle)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.protonProfileSave, null)
+            .setNegativeButton(android.R.string.cancel, null)
+        if (ProtonWireGuardProfile.isConfigured(this)) builder.setNeutralButton(R.string.protonProfileRemove, null)
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val summary = ProtonWireGuardProfile.validate(input.text.toString())
+                    ProtonWireGuardProfile.save(this, input.text.toString())
+                    Toast.makeText(this, getString(R.string.protonProfileStored, summary.endpoint), Toast.LENGTH_LONG).show()
+                    dialog.dismiss()
+                    recreate()
+                } catch (e: Exception) {
+                    Toast.makeText(this, e.message ?: getString(R.string.protonProfileInvalid), Toast.LENGTH_LONG).show()
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                AlertDialog.Builder(this).setMessage(R.string.protonProfileRemoveConfirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.protonProfileRemove) { _, _ ->
+                        ProtonWireGuardProfile.delete(this)
+                        dialog.dismiss()
+                        recreate()
+                    }.show()
+            }
+        }
+        dialog.show()
+    }
+
     private fun showOwnServer() {
         val l = AppSettings.ownServer(this)
         val shown = if (l == null) getString(R.string.ownServer) else text(R.string.ownServerInUse, "server" to OwnServer.describe(l))
